@@ -1,0 +1,3676 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <base target="_top" />
+  <title>旅途規劃師</title>
+  
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+  
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-muted: #f1f5f9;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --warning: #d97706;
+    --warning-soft: #fffbeb;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    --nav-h: 64px;
+    --top-h: 56px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .hidden { display: none !important; }
+
+  .app-shell {
+    min-height: 100dvh;
+    padding-top: var(--top-h);
+    padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+   
+  .top-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: var(--top-h);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    z-index: 40;
+  }
+  .top-bar-left, .top-bar-right { display: flex; align-items: center; gap: 8px; }
+
+  .trip-chip, .member-chip {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    max-width: 220px;
+  }
+  .trip-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .icon-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: var(--surface-muted); }
+
+   
+  .alert-bar {
+    margin: 10px 12px 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--warning-soft);
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .alert-bar-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+   
+  .main-content {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+
+  .loading-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 48px 16px; color: var(--text-muted); gap: 12px;
+  }
+  .spinner {
+    width: 28px; height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+   
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+  .input, .select, .textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 14px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .input:focus, .select:focus, .textarea:focus {
+    outline: 2px solid var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+   
+  .sub-tabs {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+    scrollbar-width: none;
+  }
+  .sub-tabs::-webkit-scrollbar { display: none; }
+  .sub-tab-btn {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sub-tab-btn.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+   
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--surface-muted); color: var(--text-muted);
+  }
+  .badge-warn { background: var(--warning-soft); color: var(--warning); }
+  .badge-ok { background: var(--success-soft); color: var(--success); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+
+   
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; align-items: center;
+    z-index: 40;
+  }
+  .nav-item {
+    flex: 1; height: 100%; border: none; background: transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; font-size: 11px; color: var(--text-muted); cursor: pointer;
+  }
+  .nav-item .nav-icon { font-size: 19px; line-height: 1; }
+  .nav-item.active { color: var(--primary); font-weight: 700; }
+
+   
+  .drag-handle { cursor: grab; touch-action: none; user-select: none; padding: 4px 6px; color: var(--text-muted); }
+
+   
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 60;
+  }
+  .modal-sheet {
+    width: 100%; max-width: 640px; max-height: 88dvh;
+    background: var(--surface); border-radius: 18px 18px 0 0;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+  }
+  .modal-header h3 { margin: 0; font-size: 16px; }
+  .modal-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+
+   
+  .diff-row { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .diff-label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+  .diff-options { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .diff-opt {
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px;
+  }
+  .diff-opt.selected { border-color: var(--primary); background: var(--primary-soft); }
+
+   
+  .toast-container {
+    position: fixed; top: calc(var(--top-h) + 10px); left: 50%; transform: translateX(-50%);
+    z-index: 80; display: flex; flex-direction: column; gap: 6px; width: min(92vw, 400px);
+    pointer-events: none;
+  }
+  .toast {
+    background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px;
+    font-size: 13px; box-shadow: var(--shadow); opacity: 0.96;
+  }
+  .toast.error { background: var(--danger); }
+  .toast.success { background: var(--success); }
+
+   
+  @media (min-width: 840px) {
+    .app-shell { padding-left: 84px; padding-bottom: 24px; }
+    .top-bar { left: 84px; }
+    .bottom-nav {
+      top: 0; right: auto; width: 84px; height: 100dvh;
+      flex-direction: column; justify-content: flex-start; padding-top: 16px;
+      border-top: none; border-right: 1px solid var(--border);
+    }
+    .nav-item { flex: 0 0 64px; width: 100%; }
+    .modal-backdrop { align-items: center; }
+    .modal-sheet { border-radius: 16px; max-height: 82dvh; }
+    .diff-options { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <script>
+    if ('serviceWorker' in navigator && location.hostname !== 'script.google.com') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+</head>
+<body>
+  
+  <script>
+  
+
+  window.FuzzySearch = (() => {
+    function norm(str) {
+      return String(str || '').toLowerCase().trim().replace(/[\s\-_]+/g, '');
+    }
+
+    function isSubsequence(q, text) {
+      let i = 0;
+      for (let j = 0; j < text.length && i < q.length; j++) {
+        if (q[i] === text[j]) i++;
+      }
+      return i === q.length;
+    }
+
+    function scoreText(query, candidate) {
+      const q = norm(query);
+      const t = norm(candidate);
+      if (!q || !t) return 0;
+      if (t === q) return 100;
+      if (t.startsWith(q)) return 90;
+      if (t.includes(q)) return 75 - Math.min(20, t.indexOf(q));
+      if (isSubsequence(q, t)) return 45;
+
+      
+      if (q.length >= 2 && t.length >= 2) {
+        const qGrams = new Set();
+        for (let i = 0; i < q.length - 1; i++) qGrams.add(q.slice(i, i + 2));
+        let hits = 0;
+        qGrams.forEach(g => { if (t.includes(g)) hits++; });
+        if (hits > 0) return Math.round((hits / qGrams.size) * 40);
+      }
+      return 0;
+    }
+
+    
+
+    function search(items, query, getFieldsFn, options = {}) {
+      const minScore = options.minScore !== undefined ? options.minScore : 20;
+      const limit = options.limit || 30;
+      const q = String(query || '').trim();
+
+      if (!q) {
+        return items.slice(0, limit).map(item => ({ item, score: 1 }));
+      }
+
+      const results = [];
+      items.forEach(item => {
+        const fields = (getFieldsFn(item) || []).filter(Boolean);
+        let best = 0;
+        fields.forEach(f => {
+          const s = scoreText(q, f);
+          if (s > best) best = s;
+        });
+        if (best >= minScore) {
+          results.push({ item, score: best });
+        }
+      });
+
+      results.sort((a, b) => b.score - a.score);
+      return results.slice(0, limit);
+    }
+
+    return { search, scoreText };
+  })();
+</script>  <script>
+  
+
+  window.ConflictModal = (() => {
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function open(conflictPayload, onResolve) {
+      const { serverRecord, diffFields } = conflictPayload;
+      const choices = {};
+      const customValues = {};
+
+      diffFields.forEach(d => {
+        choices[d.field] = 'client'; 
+        customValues[d.field] = d.clientValue ?? '';
+      });
+
+      const bodyHtml = `
+        <div style="font-size:13px; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px; margin-bottom:12px;">
+          此筆資料已被 <strong>${esc(serverRecord.updated_by || '其他旅伴')}</strong> 於 ${esc(serverRecord.updated_at || '')} 更新（版本 v${esc(serverRecord.version)}）。
+          請逐欄選擇要保留的內容，或直接輸入合併文字。
+        </div>
+        <div id="conflict-diff-list">
+          ${diffFields.map(d => `
+            <div class="diff-row" data-field="${esc(d.field)}">
+              <div class="diff-label">${esc(d.label)}</div>
+              <div class="diff-options">
+                <label class="diff-opt" data-pick="server">
+                  <input type="radio" name="cf_${esc(d.field)}" value="server" />
+                  <div><strong>雲端最新</strong><div style="color:#475569; margin-top:2px;">${esc(d.serverValue || '(空白)')}</div></div>
+                </label>
+                <label class="diff-opt selected" data-pick="client">
+                  <input type="radio" name="cf_${esc(d.field)}" value="client" checked />
+                  <div><strong>我的編輯</strong><div style="color:#475569; margin-top:2px;">${esc(d.clientValue || '(空白)')}</div></div>
+                </label>
+              </div>
+              <input class="input" style="margin-top:8px;" data-custom-input="${esc(d.field)}"
+                     placeholder="或直接修改此欄最終內容（選填）" value="${esc(d.clientValue ?? '')}" />
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      const footerHtml = `
+        <button class="btn" type="button" id="cf-cancel">取消並重新整理</button>
+        <button class="btn btn-primary" type="button" id="cf-save">合併並儲存</button>
+      `;
+
+      App.openModal('⚠️ 偵測到版本衝突', bodyHtml, footerHtml);
+
+      const listEl = document.getElementById('conflict-diff-list');
+      listEl.querySelectorAll('.diff-row').forEach(row => {
+        const field = row.dataset.field;
+        const input = row.querySelector(`[data-custom-input="${field}"]`);
+        const meta = diffFields.find(d => d.field === field);
+
+        row.querySelectorAll('input[type="radio"]').forEach(radio => {
+          radio.addEventListener('change', () => {
+            choices[field] = radio.value;
+            row.querySelectorAll('.diff-opt').forEach(o => o.classList.remove('selected'));
+            radio.closest('.diff-opt').classList.add('selected');
+            input.value = radio.value === 'server' ? (meta.serverValue ?? '') : (meta.clientValue ?? '');
+            customValues[field] = input.value;
+          });
+        });
+
+        input.addEventListener('input', () => {
+          customValues[field] = input.value;
+        });
+      });
+
+      document.getElementById('cf-cancel').onclick = () => {
+        App.closeModal();
+        if (typeof onResolve === 'function') onResolve({ cancelled: true, serverRecord });
+      };
+
+      document.getElementById('cf-save').onclick = () => {
+        const mergedPatch = {};
+        diffFields.forEach(d => {
+          mergedPatch[d.field] = customValues[d.field];
+        });
+        App.closeModal();
+        if (typeof onResolve === 'function') {
+          onResolve({ cancelled: false, mergedPatch, baseVersion: Number(serverRecord.version) });
+        }
+      };
+    }
+
+    return { open };
+  })();
+</script>  <script>
+  
+
+  window.GAS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbzCMG75SHJ8ClROqWm7O8MsDHUv9dyuFZk1hBuXTp3YwNwthm-gsO3th2bjpf9aZi0/exec';
+
+  window.Api = (() => {
+    function isInsideGas() {
+      return Boolean(window.google && google.script && google.script.run);
+    }
+
+    function handleResponse(res, resolve, reject) {
+      if (res && res.ok === false && res.status === 'CONFLICT') {
+        resolve(res);
+        return;
+      }
+      if (res && res.ok === false) {
+        const err = new Error(res.message || '操作失敗');
+        err.status = res.status;
+        if (window.App && App.toast) App.toast(err.message, 'error');
+        reject(err);
+        return;
+      }
+      resolve(res);
+    }
+
+    function call(fnName, ...args) {
+      if (isInsideGas()) {
+        return new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(res => handleResponse(res, resolve, reject))
+            .withFailureHandler(err => {
+              const msg = (err && err.message) ? err.message : String(err || '連線失敗');
+              if (window.App && App.toast) App.toast(msg, 'error');
+              reject(err);
+            })[fnName](...args);
+        });
+      }
+
+      
+      return fetch(window.GAS_EXEC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: fnName, args })
+      })
+        .then(r => r.json())
+        .then(res => new Promise((resolve, reject) => handleResponse(res, resolve, reject)))
+        .catch(err => {
+          const msg = (err && err.message) ? err.message : '網路連線失敗';
+          if (window.App && App.toast) App.toast(msg, 'error');
+          throw err;
+        });
+    }
+
+    async function callWithConflict(fnName, payloadBuilder) {
+      const res = await call(fnName, payloadBuilder(null));
+      if (res && res.status === 'CONFLICT') {
+        return new Promise(resolve => {
+          ConflictModal.open(res, async choice => {
+            if (choice.cancelled) return resolve({ ok: false, status: 'CANCELLED' });
+            const retryRes = await call(fnName, payloadBuilder(choice));
+            resolve(retryRes);
+          });
+        });
+      }
+      return res;
+    }
+
+    return { call, callWithConflict };
+  })();
+
+  
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const sharedRaw = `${params.get('url') || ''} ${params.get('text') || ''}`.trim();
+      if (!sharedRaw) return;
+
+      const urlMatch = sharedRaw.match(/https?:\/\/[^\s"'<>]+/i);
+      if (!urlMatch) return;
+
+      const sharedUrl = urlMatch[0];
+      
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      
+      const waitAndFill = (tries) => {
+        if (window.App && App.state && App.state.modules.length > 0 && window.IdeasTab) {
+          App.switchTab('ideas');
+          IdeasTab.switchSub('form', true);
+          const input = document.getElementById('if-quick-map-link');
+          if (input) {
+            input.value = sharedUrl;
+            IdeasTab.parseMapLink();
+          }
+          return;
+        }
+        if (tries > 0) setTimeout(() => waitAndFill(tries - 1), 250);
+      };
+      waitAndFill(20);
+    }, 300);
+  });
+</script>  <script>
+  
+
+  window.App = (() => {
+    const LS_SESSION_KEY = 'tp_session_v1';
+    const LS_DRAFT_PREFIX = 'tp_draft_';
+
+    const state = {
+      modules: [],
+      fieldLabels: {},
+      configRows: [],
+      map: { styleUrl: '', hasGoogleMapsKey: false },
+      limits: { maxUploadMb: 5 },
+      serverTimezone: 'Asia/Taipei',
+      session: { tripCode: '', trip: null, member: null },
+      activeTab: 'ideas',
+      activeSubTabs: {}
+    };
+
+    const moduleHandlers = {};
+    const alertProviders = [];
+
+    function loadSessionFromStorage() {
+      try {
+        const raw = localStorage.getItem(LS_SESSION_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.tripCode) state.session = parsed;
+      } catch (_) {}
+    }
+
+    function saveSession(tripCode, trip, member) {
+      state.session = { tripCode: tripCode || '', trip: trip || null, member: member || null };
+      try {
+        localStorage.setItem(LS_SESSION_KEY, JSON.stringify(state.session));
+      } catch (_) {}
+      renderHeaderChips();
+      renderBottomNav();
+      refreshAlerts();
+    }
+
+    function clearSession() {
+      state.session = { tripCode: '', trip: null, member: null };
+      try { localStorage.removeItem(LS_SESSION_KEY); } catch (_) {}
+      renderHeaderChips();
+      renderBottomNav();
+      refreshAlerts();
+      switchTab('auth');
+    }
+
+    function getActorName() {
+      return (state.session.member && state.session.member.nickname) || 'guest';
+    }
+
+     
+    function saveDraft(key, obj) {
+      try { localStorage.setItem(LS_DRAFT_PREFIX + key, JSON.stringify(obj)); } catch (_) {}
+    }
+    function loadDraft(key) {
+      try {
+        const raw = localStorage.getItem(LS_DRAFT_PREFIX + key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) { return null; }
+    }
+    function clearDraft(key) {
+      try { localStorage.removeItem(LS_DRAFT_PREFIX + key); } catch (_) {}
+    }
+
+     
+    function registerModule(id, handlers) {
+      moduleHandlers[id] = handlers || {};
+      if (handlers && typeof handlers.getAlerts === 'function') {
+        alertProviders.push(handlers.getAlerts);
+      }
+    }
+
+    function renderHeaderChips() {
+      const tripTitleEl = document.getElementById('top-trip-title');
+      const memberBtn = document.getElementById('btn-member-chip');
+      if (state.session.trip) {
+        tripTitleEl.textContent = state.session.trip.title || state.session.tripCode;
+      } else if (state.session.tripCode) {
+        tripTitleEl.textContent = state.session.tripCode;
+      } else {
+        tripTitleEl.textContent = '輸入行程代碼';
+      }
+
+      if (state.session.member) {
+        memberBtn.textContent = `${state.session.member.avatar || '🙂'} ${state.session.member.nickname}`;
+        memberBtn.classList.remove('hidden');
+      } else {
+        memberBtn.classList.add('hidden');
+      }
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById('bottom-nav');
+      const hasTrip = Boolean(state.session.tripCode && state.session.member);
+      const navModules = state.modules.filter(m => m.showInNav);
+
+      nav.innerHTML = navModules.map(m => `
+        <button class="nav-item ${state.activeTab === m.id ? 'active' : ''}" type="button"
+                onclick="App.switchTab('${m.id}')">
+          <span class="nav-icon">${m.icon}</span>
+          <span>${m.label}${m.requiresAuth && !hasTrip ? ' 🔒' : ''}</span>
+        </button>
+      `).join('');
+    }
+
+    function switchTab(tabId) {
+      const mod = state.modules.find(m => m.id === tabId);
+      if (mod && mod.requiresAuth && !(state.session.tripCode && state.session.member)) {
+        toast('請先輸入行程代碼並選擇身分別', 'error');
+        tabId = 'auth';
+      }
+
+      state.activeTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(el => {
+        el.classList.toggle('hidden', el.id !== `tab-${tabId}`);
+      });
+
+      const targetPanel = document.getElementById(`tab-${tabId}`);
+      const handler = moduleHandlers[tabId];
+      if (handler && typeof handler.onMount === 'function') {
+        handler.onMount(targetPanel);
+      } else if (targetPanel && targetPanel.innerHTML.trim() === '') {
+        targetPanel.innerHTML = `<div class="card"><strong>${mod ? mod.icon + ' ' + mod.label : tabId}</strong><p style="color:#64748b;margin:6px 0 0;">此模組畫面將於下一批（Batch 2~4）載入。</p></div>`;
+      }
+
+      renderBottomNav();
+    }
+
+    function openAuth() {
+      switchTab('auth');
+    }
+
+     
+    async function refreshAlerts() {
+      const bar = document.getElementById('global-alert-bar');
+      const alerts = [];
+      for (const fn of alertProviders) {
+        try {
+          const list = await fn(state);
+          if (Array.isArray(list)) alerts.push(...list);
+        } catch (_) {}
+      }
+      if (alerts.length === 0) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+      bar.innerHTML = alerts.slice(0, 4).map(a => `
+        <div class="alert-bar-item">
+          <span>${a.icon || '⚠️'} ${a.text}</span>
+          ${a.targetTab ? `<button class="btn btn-sm" type="button" onclick="App.switchTab('${a.targetTab}')">查看</button>` : ''}
+        </div>
+      `).join('');
+      bar.classList.remove('hidden');
+    }
+
+     
+    function getTodayInTz(tz) {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: tz || state.serverTimezone }).format(new Date());
+      } catch (_) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    function getSmartDefaultDay(trip) {
+      if (!trip || !trip.start_date || !trip.end_date) return { day: 1, mode: 'planning', daysUntil: null };
+      const today = getTodayInTz(trip.timezone);
+      const start = new Date(trip.start_date + 'T00:00:00');
+      const end = new Date(trip.end_date + 'T00:00:00');
+      const now = new Date(today + 'T00:00:00');
+      const diffFromStart = Math.round((now - start) / 86400000);
+
+      if (now < start) {
+        return { day: 1, mode: 'before', daysUntil: Math.abs(diffFromStart) };
+      }
+      if (now > end) {
+        return { day: 1, mode: 'after', daysUntil: 0 };
+      }
+      return { day: diffFromStart + 1, mode: 'during', daysUntil: 0 };
+    }
+
+     
+    function openModal(title, bodyHtml, footerHtml) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml || '';
+      document.getElementById('modal-footer').innerHTML = footerHtml || '';
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+    function closeModalIfBackdrop(e) {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    }
+
+     
+    function openGlobalSearch() {
+      openModal('🔍 全域快速搜尋', `
+        <input id="global-q" class="input" placeholder="搜尋景點、行程、票券、幣別..." autofocus />
+        <div id="global-q-results" style="margin-top:12px; color:#64748b; font-size:13px;">
+          輸入關鍵字開始模糊搜尋已載入的模組資料。
+        </div>
+      `, `<button class="btn" type="button" onclick="App.closeModal()">關閉</button>`);
+    }
+
+     
+    function toast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    async function init() {
+      loadSessionFromStorage();
+      try {
+        const res = await Api.call('apiBootstrap');
+        const data = res.data;
+        state.modules = data.modules || [];
+        state.fieldLabels = data.fieldLabels || {};
+        state.configRows = data.configRows || [];
+        state.map = data.map || state.map;
+        state.limits = data.limits || state.limits;
+        state.serverTimezone = data.serverTimezone || 'Asia/Taipei';
+      } catch (err) {
+        
+      } finally {
+        document.getElementById('boot-loading').classList.add('hidden');
+      }
+
+      renderHeaderChips();
+      renderBottomNav();
+
+      
+      if (state.session.tripCode && state.session.member) {
+        switchTab('overview');
+      } else {
+        switchTab('ideas');
+      }
+      refreshAlerts();
+    }
+
+    return {
+      state, init, switchTab, openAuth,
+      saveSession, clearSession, getActorName,
+      saveDraft, loadDraft, clearDraft,
+      registerModule, refreshAlerts,
+      getSmartDefaultDay, getTodayInTz,
+      openModal, closeModal, closeModalIfBackdrop,
+      openGlobalSearch, toast
+    };
+  })();
+</script>  <script>
+  
+
+  window.MapAdapter = (() => {
+    const instances = {};
+    let pickerViewport = null; 
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const MODE_TEXT = {
+      transit: '🚆 大眾運輸', walk: '🚶 步行', drive: '🚗 開車', bike: '🚲 騎車', taxi: '🚕 計程車'
+    };
+    const CAT_COLOR = {
+      sightseeing: '#0ea5e9', food: '#f97316', cafe: '#92400e',
+      shopping: '#ec4899', hotel: '#7c3aed', experience: '#0284c7', other: '#64748b'
+    };
+    const CAT_ICON = {
+      sightseeing: '🏛️', food: '🍜', cafe: '☕',
+      shopping: '🛍️', hotel: '🏨', experience: '🎟️', other: '📌'
+    };
+
+    function getStyleUrl() {
+      return (App.state.map && App.state.map.styleUrl) || 'https://tiles.openfreemap.org/styles/liberty';
+    }
+
+    function destroyInstance(key) {
+      if (instances[key]) {
+        try { instances[key].remove(); } catch (_) {}
+        delete instances[key];
+      }
+    }
+
+     
+    function renderDayMap(containerId, items, passes) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const geoItems = (items || []).filter(it => it.lat !== '' && it.lng !== '' && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng)));
+      if (!window.maplibregl) {
+        container.innerHTML = `<div class="card" style="text-align:center;color:#64748b;">地圖元件載入失敗，請確認網路連線。</div>`;
+        return;
+      }
+      if (geoItems.length === 0) {
+        destroyInstance(containerId);
+        container.innerHTML = `<div class="card" style="text-align:center;color:#64748b;">此日行程尚無座標資訊（可從上方選點地圖或靈感池帶入）。</div>`;
+        return;
+      }
+
+      destroyInstance(containerId);
+      const map = new maplibregl.Map({
+        container: containerId,
+        style: getStyleUrl(),
+        center: [Number(geoItems[0].lng), Number(geoItems[0].lat)],
+        zoom: 12,
+        dragPan: true
+      });
+      instances[containerId] = map;
+      map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+      const coords = [];
+      const bounds = new maplibregl.LngLatBounds();
+
+      geoItems.forEach((it, idx) => {
+        const lngLat = [Number(it.lng), Number(it.lat)];
+        coords.push(lngLat);
+        bounds.extend(lngLat);
+
+        const el = document.createElement('div');
+        el.style.cssText = 'width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;';
+        el.textContent = String(idx + 1);
+
+        let passIds = [];
+        try { passIds = JSON.parse(it.pass_ids_json || '[]'); } catch (_) {}
+        const matchedPasses = (passes || []).filter(p =>
+          passIds.includes(p.pass_id) ||
+          (it.transit_mode === 'transit' && String(p.covered_modes || '').includes('transit'))
+        );
+        const passHtml = matchedPasses.length > 0
+          ? `<div style="margin-top:6px;padding:4px 6px;border-radius:6px;background:#ecfdf5;color:#059669;font-size:11px;font-weight:600;">🎫 可用票券：${matchedPasses.map(p => esc(p.name)).join('、')}</div>`
+          : '';
+
+        const gMode = it.transit_mode === 'drive' ? 'driving' : it.transit_mode === 'walk' ? 'walking' : it.transit_mode === 'bike' ? 'bicycling' : 'transit';
+        const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${it.lat},${it.lng}&travelmode=${gMode}`;
+
+        new maplibregl.Marker({ element: el })
+          .setLngLat(lngLat)
+          .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`
+            <div style="min-width:190px;font-size:13px;line-height:1.4;">
+              <div style="font-weight:700;">${idx + 1}. ${esc(it.title)}</div>
+              <div style="color:#64748b;font-size:12px;">${esc(it.start_time || '未排時間')} · ${MODE_TEXT[it.transit_mode] || '大眾運輸'}</div>
+              ${passHtml}
+              <div style="margin-top:6px;display:flex;gap:8px;font-size:12px;">
+                <a href="${esc(dirUrl)}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">🧭 導航前往</a>
+                ${it.map_url ? `<a href="${esc(it.map_url)}" target="_blank" rel="noopener" style="color:#475569;">地標詳情</a>` : ''}
+              </div>
+            </div>
+          `))
+          .addTo(map);
+      });
+
+      map.on('load', () => {
+        if (coords.length >= 2) {
+          map.addSource('day-route', {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }
+          });
+          map.addLayer({
+            id: 'day-route-line',
+            type: 'line',
+            source: 'day-route',
+            paint: { 'line-color': '#2563eb', 'line-width': 3, 'line-dasharray': [2, 2], 'line-opacity': 0.85 }
+          });
+        }
+        map.fitBounds(bounds, { padding: 48, maxZoom: 15 });
+      });
+    }
+
+    
+
+    function renderPickerMap(containerId, opts) {
+      const container = document.getElementById(containerId);
+      if (!container || !window.maplibregl) return;
+
+      const {
+        dayNum, dayItems = [], ideas = [], airportCenter = null,
+        fallbackCenter = null, filterMode = 'all', onAddIdea
+      } = opts || {};
+
+      const scheduledGeo = dayItems.filter(it => it.lat !== '' && it.lng !== '' && !isNaN(Number(it.lat)) && !isNaN(Number(it.lng)));
+      const scheduledIdeaIds = new Set(dayItems.map(it => it.idea_id).filter(Boolean));
+      const ideaGeo = ideas.filter(id => {
+        if (id.lat === '' || id.lng === '' || isNaN(Number(id.lat)) || isNaN(Number(id.lng))) return false;
+        if (scheduledIdeaIds.has(id.idea_id)) return false; 
+        if (filterMode === 'scheduled') return false;
+        if (filterMode === 'food') return id.category === 'food' || id.category === 'cafe';
+        if (filterMode === 'sightseeing') return id.category === 'sightseeing' || id.category === 'experience';
+        return true;
+      });
+
+      
+      let initCenter = [139.6503, 35.6762];
+      let initZoom = 11;
+      if (pickerViewport) {
+        initCenter = pickerViewport.center;
+        initZoom = pickerViewport.zoom;
+      } else if (airportCenter) {
+        initCenter = [Number(airportCenter.lng), Number(airportCenter.lat)];
+        initZoom = 10.5;
+      } else if (fallbackCenter) {
+        initCenter = [Number(fallbackCenter.lng), Number(fallbackCenter.lat)];
+        initZoom = 11.5;
+      } else if (scheduledGeo.length > 0) {
+        initCenter = [Number(scheduledGeo[0].lng), Number(scheduledGeo[0].lat)];
+        initZoom = 12;
+      }
+
+      destroyInstance(containerId);
+      const map = new maplibregl.Map({
+        container: containerId,
+        style: getStyleUrl(),
+        center: initCenter,
+        zoom: initZoom,
+        dragPan: true
+      });
+      instances[containerId] = map;
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+      
+      map.on('moveend', () => {
+        const c = map.getCenter();
+        pickerViewport = { center: [c.lng, c.lat], zoom: map.getZoom() };
+      });
+
+      
+      if (airportCenter) {
+        const el = document.createElement('div');
+        el.style.cssText = 'width:32px;height:32px;border-radius:50%;background:#0f172a;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);cursor:pointer;';
+        el.textContent = '🛬';
+        new maplibregl.Marker({ element: el })
+          .setLngLat([Number(airportCenter.lng), Number(airportCenter.lat)])
+          .setPopup(new maplibregl.Popup({ offset: 18 }).setHTML(`
+            <div style="font-size:13px;"><strong>🛬 ${esc(airportCenter.name || airportCenter.code)}</strong><div style="color:#64748b;font-size:12px;">去程航班抵達機場（${esc(airportCenter.code)}）</div></div>
+          `))
+          .addTo(map);
+      }
+
+      
+      ideaGeo.forEach(idea => {
+        const color = CAT_COLOR[idea.category] || '#64748b';
+        const el = document.createElement('div');
+        el.style.cssText = `width:26px;height:26px;border-radius:50%;background:#fff;border:2.5px solid ${color};display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,0.2);cursor:pointer;`;
+        el.textContent = CAT_ICON[idea.category] || '📌';
+
+        const popupEl = document.createElement('div');
+        popupEl.style.cssText = 'min-width:190px;font-size:13px;line-height:1.4;';
+        popupEl.innerHTML = `
+          <div style="font-weight:700;">${CAT_ICON[idea.category] || '📌'} ${esc(idea.title)}</div>
+          <div style="color:#64748b;font-size:11px;margin:2px 0;">
+            ${esc(idea.region || idea.country || '')}
+            ${idea.closed_days ? ` · <span style="color:#d97706;">休 ${esc(idea.closed_days)}</span>` : ''}
+          </div>
+          ${idea.notes ? `<div style="font-size:12px;color:#475569;margin-bottom:6px;max-height:48px;overflow:hidden;">${esc(idea.notes)}</div>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" style="width:100%;margin-top:4px;" data-pick-btn>
+            ＋ 加入 Day ${dayNum}
+          </button>
+        `;
+        const btn = popupEl.querySelector('[data-pick-btn]');
+        btn.addEventListener('click', () => {
+          if (typeof onAddIdea === 'function') onAddIdea(idea.idea_id);
+        });
+
+        new maplibregl.Marker({ element: el })
+          .setLngLat([Number(idea.lng), Number(idea.lat)])
+          .setPopup(new maplibregl.Popup({ offset: 16 }).setDOMContent(popupEl))
+          .addTo(map);
+      });
+
+      
+      const routeCoords = [];
+      scheduledGeo.forEach((it, idx) => {
+        const lngLat = [Number(it.lng), Number(it.lat)];
+        routeCoords.push(lngLat);
+        const el = document.createElement('div');
+        el.style.cssText = 'width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);cursor:pointer;';
+        el.textContent = String(idx + 1);
+        new maplibregl.Marker({ element: el })
+          .setLngLat(lngLat)
+          .setPopup(new maplibregl.Popup({ offset: 16 }).setHTML(`
+            <div style="font-size:13px;"><strong>已排 #${idx + 1}：${esc(it.title)}</strong><div style="color:#64748b;font-size:12px;">${esc(it.start_time || '未排時間')}</div></div>
+          `))
+          .addTo(map);
+      });
+
+      map.on('load', () => {
+        if (routeCoords.length >= 2) {
+          map.addSource('picker-route', {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: { type: 'LineString', coordinates: routeCoords } }
+          });
+          map.addLayer({
+            id: 'picker-route-line',
+            type: 'line',
+            source: 'picker-route',
+            paint: { 'line-color': '#2563eb', 'line-width': 3, 'line-dasharray': [2, 2], 'line-opacity': 0.8 }
+          });
+        }
+      });
+    }
+
+    function flyTo(containerId, lng, lat, zoom = 12) {
+      const map = instances[containerId];
+      if (!map) return;
+      map.flyTo({ center: [Number(lng), Number(lat)], zoom, essential: true });
+    }
+
+    function fitItems(containerId, items) {
+      const map = instances[containerId];
+      if (!map || !window.maplibregl) return;
+      const geo = (items || []).filter(it => it.lat !== '' && it.lng !== '' && !isNaN(Number(it.lat)));
+      if (geo.length === 0) return;
+      const bounds = new maplibregl.LngLatBounds();
+      geo.forEach(it => bounds.extend([Number(it.lng), Number(it.lat)]));
+      map.fitBounds(bounds, { padding: 48, maxZoom: 14 });
+    }
+
+    return { renderDayMap, renderPickerMap, flyTo, fitItems };
+  })();
+</script>
+  <div id="app" class="app-shell">
+    
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button id="btn-trip-chip" class="trip-chip" type="button" onclick="App.openAuth()">
+          <span class="trip-chip-icon">✈️</span>
+          <span id="top-trip-title">尚未進入行程</span>
+        </button>
+      </div>
+      <div class="top-bar-right">
+        <button class="icon-btn" type="button" aria-label="全域搜尋" onclick="App.openGlobalSearch()">🔍</button>
+        <button id="btn-member-chip" class="member-chip hidden" type="button" onclick="App.openAuth()"></button>
+      </div>
+    </header>
+
+    
+    <div id="global-alert-bar" class="alert-bar hidden"></div>
+
+    
+    <main id="main-content" class="main-content">
+      <div id="boot-loading" class="loading-card">
+        <div class="spinner"></div>
+        <p>正在載入旅程模組...</p>
+      </div>
+
+      <section id="tab-ideas" class="tab-panel hidden" data-module="ideas"><div class="sub-tabs" id="ideas-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="list" onclick="IdeasTab.switchSub('list')">💡 靈感清單</button>
+  <button class="sub-tab-btn" type="button" data-sub="form" onclick="IdeasTab.switchSub('form', true)">＋ 新增靈感</button>
+</div>
+
+<div id="ideas-sub-list"><div class="card" style="padding:12px;">
+  <input id="idea-search-q" class="input" placeholder="🔍 模糊搜尋名稱、別名（中英日）、標籤..."
+         oninput="IdeasTab.renderList()" />
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;">
+    <select id="idea-filter-country" class="select" onchange="IdeasTab.updateRegionFilter(); IdeasTab.renderList();">
+      <option value="">全部國家</option>
+    </select>
+    <select id="idea-filter-region" class="select" onchange="IdeasTab.renderList()" disabled>
+      <option value="">全部地區</option>
+    </select>
+    <select id="idea-filter-cat" class="select" onchange="IdeasTab.renderList()">
+      <option value="">全部分類</option>
+      <option value="sightseeing">景點</option>
+      <option value="food">餐廳</option>
+      <option value="cafe">咖啡</option>
+      <option value="shopping">購物</option>
+      <option value="hotel">住宿</option>
+      <option value="experience">體驗</option>
+      <option value="other">其他</option>
+    </select>
+  </div>
+  <div id="idea-result-count" style="font-size:12px;color:#64748b;margin-top:8px;"></div>
+</div>
+
+<div id="idea-list-container"></div></div>
+<div id="ideas-sub-form" class="hidden"><form id="idea-form-el" class="card" onsubmit="IdeasTab.submitForm(event)" style="display:flex;flex-direction:column;gap:10px;">
+  <h3 id="if-form-heading" style="margin:0 0 2px;">新增靈感（免登入共享）</h3>
+
+  
+  <div style="padding:10px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;">
+    <div style="font-size:12px;font-weight:700;color:#1e40af;margin-bottom:6px;">⚡ 懶人填單：貼上 Google Maps 分享連結自動填入</div>
+    <div style="display:flex;gap:8px;">
+      <input id="if-quick-map-link" class="input" placeholder="貼上 https://maps.app.goo.gl/... 或完整連結"
+             onkeydown="if(event.key==='Enter'){ event.preventDefault(); IdeasTab.parseMapLink(); }" />
+      <button class="btn btn-primary" type="button" style="flex:0 0 auto;" onclick="IdeasTab.parseMapLink()">解析填入</button>
+    </div>
+    <div id="if-parse-status" style="font-size:12px;color:#475569;margin-top:4px;"></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+    <input id="if-country" class="input" placeholder="國家（如：日本）" />
+    <input id="if-region" class="input" placeholder="地區（可留空）" />
+    <select id="if-category" class="select">
+      <option value="sightseeing">🏛️ 景點</option>
+      <option value="food">🍜 餐廳美食</option>
+      <option value="cafe">☕ 咖啡甜點</option>
+      <option value="shopping">🛍️ 購物</option>
+      <option value="hotel">🏨 住宿</option>
+      <option value="experience">🎟️ 體驗活動</option>
+      <option value="other">📌 其他</option>
+    </select>
+  </div>
+
+  <div>
+    <div style="display:flex;gap:8px;">
+      <input id="if-title" class="input" required placeholder="地點／餐廳名稱 *"
+             oninput="IdeasTab.checkDuplicateHint()" />
+      <button class="btn" type="button" style="flex:0 0 auto;" onclick="IdeasTab.searchPlaces()">📍 搜尋地點</button>
+    </div>
+    <div id="if-dup-hint" class="hidden" style="margin-top:6px;padding:8px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;"></div>
+    <div id="if-place-results" class="hidden" style="margin-top:6px;padding:8px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;"></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <input id="if-keywords" class="input" placeholder="關鍵字（如：拉麵, 宵夜）" oninput="IdeasTab.checkDuplicateHint()" />
+    <input id="if-aliases" class="input" placeholder="別名（如：Tokyo, とうきょう）" />
+  </div>
+
+  <input id="if-tags" class="input" placeholder="標籤（逗號分隔，如：必吃, 需排隊, 親子）" />
+  <input id="if-url" class="input" type="url" placeholder="參考網址（IG/部落格/官網，選填）" />
+  <input id="if-map-url" class="input" type="url" placeholder="Google Maps 連結（可留空後補）" />
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <input id="if-lat" class="input" placeholder="緯度 lat（選填）" />
+    <input id="if-lng" class="input" placeholder="經度 lng（選填）" />
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <input id="if-closed" class="input" placeholder="公休日（如：Tue）" />
+    <input id="if-hours" class="input" placeholder="營業時間（如：11:00-21:00）" />
+  </div>
+
+  <textarea id="if-notes" class="textarea" rows="3" placeholder="備註、必點菜單、注意事項..."></textarea>
+
+  <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <button class="btn" type="button" onclick="IdeasTab.switchSub('list')">取消</button>
+    <button class="btn btn-primary" type="submit">儲存靈感</button>
+  </div>
+</form></div>
+
+<script>
+  window.IdeasTab = (() => {
+    let allIdeas = [];
+    let countries = [];
+    let regionsByCountry = {};
+    let editingIdea = null;
+    let lastDeletedId = null;
+
+    const CAT_LABELS = {
+      sightseeing: '🏛️ 景點', food: '🍜 餐廳', cafe: '☕ 咖啡',
+      shopping: '🛍️ 購物', hotel: '🏨 住宿', experience: '🎟️ 體驗', other: '📌 其他'
+    };
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function switchSub(sub, resetForm) {
+      document.querySelectorAll('#ideas-subtabs .sub-tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sub === sub);
+      });
+      document.getElementById('ideas-sub-list').classList.toggle('hidden', sub !== 'list');
+      document.getElementById('ideas-sub-form').classList.toggle('hidden', sub !== 'form');
+      if (sub === 'form' && resetForm) clearForm();
+    }
+
+    async function loadIdeas() {
+      try {
+        const res = await Api.call('apiListIdeas');
+        allIdeas = res.data.ideas || [];
+        countries = res.data.countries || [];
+        regionsByCountry = res.data.regionsByCountry || {};
+        renderFilterSelects();
+        renderList();
+      } catch (_) {}
+    }
+
+    function renderFilterSelects() {
+      const cSel = document.getElementById('idea-filter-country');
+      const prevC = cSel.value;
+      cSel.innerHTML = `<option value="">全部國家（跨國）</option>` +
+        countries.map(c => `<option value="${esc(c)}" ${c === prevC ? 'selected' : ''}>${esc(c)}</option>`).join('');
+      updateRegionFilter();
+    }
+
+    function updateRegionFilter() {
+      const country = document.getElementById('idea-filter-country').value;
+      const rSel = document.getElementById('idea-filter-region');
+      const prevR = rSel.value;
+      const list = country ? (regionsByCountry[country] || []) : [];
+      rSel.innerHTML = `<option value="">${country ? '該國全部地區' : '全部地區'}</option>` +
+        list.map(r => `<option value="${esc(r)}" ${r === prevR ? 'selected' : ''}>${esc(r)}</option>`).join('');
+      rSel.disabled = !country || list.length === 0;
+    }
+
+    function renderList() {
+      const q = document.getElementById('idea-search-q').value;
+      const country = document.getElementById('idea-filter-country').value;
+      const region = document.getElementById('idea-filter-region').value;
+      const cat = document.getElementById('idea-filter-cat').value;
+
+      let pool = allIdeas.filter(item => {
+        if (country && item.country !== country) return false;
+        
+        if (country && region && item.region && item.region !== region) return false;
+        if (cat && item.category !== cat) return false;
+        return true;
+      });
+
+      const ranked = FuzzySearch.search(pool, q, it => [
+        it.title, it.keywords, it.aliases, it.country, it.region, it.notes, (it.tags || []).join(' ')
+      ], { minScore: q ? 20 : 0, limit: 60 });
+
+      const countEl = document.getElementById('idea-result-count');
+      countEl.textContent = `共 ${ranked.length} 筆靈感${q ? '（依相關度排序）' : ''}`;
+
+      const box = document.getElementById('idea-list-container');
+      if (ranked.length === 0) {
+        box.innerHTML = `<div class="card" style="text-align:center;color:#64748b;">找不到符合的靈感，點擊「＋ 新增靈感」建立第一筆吧！</div>`;
+        return;
+      }
+
+      box.innerHTML = ranked.map(({ item }) => `
+        <article class="card" style="padding:12px 14px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <div style="font-weight:700;font-size:15px;">${esc(item.title)}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">
+                <span class="badge">${CAT_LABELS[item.category] || esc(item.category)}</span>
+                ${item.country ? `<span class="badge">${esc(item.country)}${item.region ? ' / ' + esc(item.region) : ''}</span>` : ''}
+                ${(item.tags || []).slice(0, 4).map(t => `<span class="badge badge-ok">#${esc(t)}</span>`).join('')}
+                ${item.closed_days ? `<span class="badge badge-warn">休 ${esc(item.closed_days)}</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:4px;flex:0 0 auto;">
+              <button class="btn btn-sm" type="button" onclick="IdeasTab.editIdea('${esc(item.idea_id)}')">編輯</button>
+              <button class="btn btn-sm" type="button" onclick="IdeasTab.deleteIdea('${esc(item.idea_id)}')">刪除</button>
+            </div>
+          </div>
+          ${item.notes ? `<p style="margin:8px 0 0;font-size:13px;color:#475569;">${esc(item.notes)}</p>` : ''}
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:12px;">
+            ${item.map_url ? `<a href="${esc(item.map_url)}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">📍 開啟地圖</a>` : `<span style="color:#94a3b8;">尚未綁定地圖</span>`}
+            ${item.url ? `<a href="${esc(item.url)}" target="_blank" rel="noopener" style="color:#475569;text-decoration:none;">🔗 參考連結</a>` : ''}
+          </div>
+        </article>
+      `).join('');
+    }
+
+     
+    async function parseMapLink() {
+      const url = document.getElementById('if-quick-map-link').value.trim();
+      const statusEl = document.getElementById('if-parse-status');
+      if (!url) return App.toast('請先貼上 Google Maps 連結', 'error');
+
+      statusEl.textContent = '正在展開連結並解析地點資訊...';
+      try {
+        const res = await Api.call('apiParseGoogleMapUrl', url);
+        const d = res.data || {};
+        if (d.title) document.getElementById('if-title').value = d.title;
+        if (d.country) document.getElementById('if-country').value = d.country;
+        if (d.region) document.getElementById('if-region').value = d.region;
+        if (d.category) document.getElementById('if-category').value = d.category;
+        if (d.map_url) document.getElementById('if-map-url').value = d.map_url;
+        if (d.lat !== '') document.getElementById('if-lat').value = d.lat;
+        if (d.lng !== '') document.getElementById('if-lng').value = d.lng;
+        if (d.address && !document.getElementById('if-notes').value.trim()) {
+          document.getElementById('if-notes').value = d.address;
+        }
+
+        const srcLabel = d.provider === 'google_places'
+          ? 'Google Places'
+          : d.provider === 'nominatim_reverse'
+            ? '連結 + OSM 反向地理編碼'
+            : '網址解析';
+        statusEl.textContent = `✅ 已填入（來源：${srcLabel}）`;
+        checkDuplicateHint();
+      } catch (_) {
+        statusEl.textContent = '解析失敗，請確認連結格式是否正確。';
+      }
+    }
+
+     
+    function checkDuplicateHint() {
+      const title = document.getElementById('if-title').value;
+      const kw = document.getElementById('if-keywords').value;
+      const query = `${title} ${kw}`.trim();
+      const box = document.getElementById('if-dup-hint');
+
+      if (query.length < 2) { box.classList.add('hidden'); return; }
+      const matches = FuzzySearch.search(
+        allIdeas.filter(i => !editingIdea || i.idea_id !== editingIdea.idea_id),
+        query,
+        it => [it.title, it.keywords, it.aliases],
+        { minScore: 38, limit: 3 }
+      );
+      if (matches.length === 0) { box.classList.add('hidden'); return; }
+
+      box.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:4px;">⚠️ 已建檔的相似項目（點選可直接編輯）：</div>` +
+        matches.map(({ item }) => `
+          <button type="button" class="btn btn-sm" style="margin:2px 4px 2px 0;" onclick="IdeasTab.editIdea('${esc(item.idea_id)}')">
+            ${esc(item.title)} ${item.region ? '(' + esc(item.region) + ')' : ''}
+          </button>`).join('');
+      box.classList.remove('hidden');
+    }
+
+     
+    async function searchPlaces() {
+      const q = document.getElementById('if-title').value.trim() || document.getElementById('if-keywords').value.trim();
+      const country = document.getElementById('if-country').value.trim();
+      const box = document.getElementById('if-place-results');
+      if (!q) return App.toast('請先輸入名稱或關鍵字', 'error');
+
+      box.innerHTML = `<div style="font-size:13px;color:#64748b;">搜尋候選地點中...</div>`;
+      box.classList.remove('hidden');
+
+      try {
+        const res = await Api.call('apiSearchPlaces', q, country);
+        const { provider, candidates, fallbackGoogleSearchUrl } = res.data;
+        const providerBadge = provider === 'google_places' ? 'Google Places' : '開源 Nominatim (免 Key)';
+        const listHtml = (candidates || []).map((c, idx) => `
+          <div class="card" style="padding:8px 10px;margin:6px 0;cursor:pointer;" onclick="IdeasTab.applyCandidate(${idx})">
+            <div style="font-weight:700;font-size:13px;">${esc(c.title)}</div>
+            <div style="font-size:12px;color:#64748b;">${esc(c.address)}</div>
+          </div>
+        `).join('');
+
+        window._lastPlaceCandidates = candidates || [];
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#64748b;">
+            <span>來源：${providerBadge}（點選自動填入）</span>
+            <a href="${esc(fallbackGoogleSearchUrl)}" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">外開 Google Maps ↗</a>
+          </div>
+          ${listHtml || `<div style="font-size:13px;color:#64748b;margin-top:6px;">沒有自動匹配結果，可點右上外開 Google Maps 複製連結後貼上，或先留空。</div>`}
+        `;
+      } catch (_) {}
+    }
+
+    function applyCandidate(idx) {
+      const c = (window._lastPlaceCandidates || [])[idx];
+      if (!c) return;
+      if (!document.getElementById('if-title').value.trim()) document.getElementById('if-title').value = c.title;
+      document.getElementById('if-map-url').value = c.map_url || '';
+      document.getElementById('if-lat').value = c.lat ?? '';
+      document.getElementById('if-lng').value = c.lng ?? '';
+      App.toast('已帶入地點與座標！', 'success');
+      document.getElementById('if-place-results').classList.add('hidden');
+    }
+
+    function readFormValues() {
+      return {
+        country: document.getElementById('if-country').value.trim(),
+        region: document.getElementById('if-region').value.trim(),
+        category: document.getElementById('if-category').value,
+        title: document.getElementById('if-title').value.trim(),
+        keywords: document.getElementById('if-keywords').value.trim(),
+        aliases: document.getElementById('if-aliases').value.trim(),
+        tags_text: document.getElementById('if-tags').value.trim(),
+        url: document.getElementById('if-url').value.trim(),
+        map_url: document.getElementById('if-map-url').value.trim(),
+        lat: document.getElementById('if-lat').value.trim(),
+        lng: document.getElementById('if-lng').value.trim(),
+        closed_days: document.getElementById('if-closed').value.trim(),
+        opening_hours: document.getElementById('if-hours').value.trim(),
+        notes: document.getElementById('if-notes').value.trim()
+      };
+    }
+
+    function editIdea(ideaId) {
+      const it = allIdeas.find(x => x.idea_id === ideaId);
+      if (!it) return;
+      editingIdea = it;
+      document.getElementById('if-form-heading').textContent = `編輯靈感：${it.title}`;
+      document.getElementById('if-quick-map-link').value = it.map_url || '';
+      document.getElementById('if-parse-status').textContent = '';
+      document.getElementById('if-country').value = it.country || '';
+      document.getElementById('if-region').value = it.region || '';
+      document.getElementById('if-category').value = it.category || 'sightseeing';
+      document.getElementById('if-title').value = it.title || '';
+      document.getElementById('if-keywords').value = it.keywords || '';
+      document.getElementById('if-aliases').value = it.aliases || '';
+      document.getElementById('if-tags').value = (it.tags || []).join(', ');
+      document.getElementById('if-url').value = it.url || '';
+      document.getElementById('if-map-url').value = it.map_url || '';
+      document.getElementById('if-lat').value = it.lat ?? '';
+      document.getElementById('if-lng').value = it.lng ?? '';
+      document.getElementById('if-closed').value = it.closed_days || '';
+      document.getElementById('if-hours').value = it.opening_hours || '';
+      document.getElementById('if-notes').value = it.notes || '';
+      document.getElementById('if-dup-hint').classList.add('hidden');
+      switchSub('form', false);
+    }
+
+    function clearForm() {
+      editingIdea = null;
+      document.getElementById('if-form-heading').textContent = '新增靈感（免登入共享）';
+      document.getElementById('idea-form-el').reset();
+      document.getElementById('if-parse-status').textContent = '';
+      document.getElementById('if-dup-hint').classList.add('hidden');
+      document.getElementById('if-place-results').classList.add('hidden');
+    }
+
+    async function submitForm(e) {
+      e.preventDefault();
+      const v = readFormValues();
+      const actor = App.getActorName();
+      try {
+        if (!editingIdea) {
+          await Api.call('apiCreateIdea', Object.assign({}, v, { actor }));
+          App.toast('已新增至靈感池！', 'success');
+        } else {
+          const patch = Object.assign({}, v, {
+            tags_json: JSON.stringify(v.tags_text.split(/[,，、\s]+/).map(t => t.trim()).filter(Boolean))
+          });
+          delete patch.tags_text;
+          const res = await Api.callWithConflict('apiUpdateIdea', choice => ({
+            idea_id: editingIdea.idea_id,
+            baseVersion: choice ? choice.baseVersion : Number(editingIdea.version || 1),
+            patch: choice ? choice.mergedPatch : patch,
+            actor
+          }));
+          if (!res || res.status === 'CANCELLED') {
+            await loadIdeas();
+            return switchSub('list');
+          }
+          App.toast('靈感已更新！', 'success');
+        }
+        App.clearDraft('idea_new');
+        clearForm();
+        await loadIdeas();
+        switchSub('list');
+      } catch (_) {}
+    }
+
+    async function deleteIdea(ideaId) {
+      try {
+        await Api.call('apiDeleteIdea', ideaId, App.getActorName());
+        lastDeletedId = ideaId;
+        App.toast('已刪除項目');
+        await loadIdeas();
+      } catch (_) {}
+    }
+
+    function getCachedIdeas() { return allIdeas; }
+
+    App.registerModule('ideas', {
+      onMount() {
+        loadIdeas();
+      }
+    });
+
+    return {
+      switchSub, updateRegionFilter, renderList, parseMapLink, checkDuplicateHint,
+      searchPlaces, applyCandidate, editIdea, clearForm, submitForm, deleteIdea, getCachedIdeas
+    };
+  })();
+</script></section>
+      <section id="tab-auth" class="tab-panel hidden" data-module="auth"><div class="sub-tabs" id="auth-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="join" onclick="AuthTab.switchSub('join')">🔑 輸入行程代碼</button>
+  <button class="sub-tab-btn" type="button" data-sub="create" onclick="AuthTab.switchSub('create')">＋ 新增行程規劃</button>
+</div>
+
+<div id="auth-sub-join"><div id="auth-current-session" class="card hidden"></div>
+
+<div class="card">
+  <h3 style="margin:0 0 6px;">輸入行程代碼進入規劃</h3>
+  <p style="margin:0 0 12px;font-size:13px;color:#64748b;">
+    例如：<code>japan-trip-0201</code>。若要瀏覽大家的口袋名單，可直接點底部「靈感池」免登入查看。
+  </p>
+  <div style="display:flex;gap:8px;">
+    <input id="auth-code-input" class="input" placeholder="輸入行程代碼..."
+           onkeydown="if(event.key==='Enter') AuthTab.lookupTrip();" />
+    <button class="btn btn-primary" type="button" style="flex:0 0 auto;" onclick="AuthTab.lookupTrip()">查詢</button>
+  </div>
+</div>
+
+<div id="auth-identity-area" class="hidden">
+  <div class="card">
+    <div id="auth-trip-found-title" style="margin-bottom:12px;"></div>
+    <div style="font-size:13px;color:#64748b;margin-bottom:10px;">選擇你的旅伴身分進入：</div>
+    <div id="auth-member-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;"></div>
+  </div>
+</div></div>
+<div id="auth-sub-create" class="hidden"><form class="card" onsubmit="AuthTab.submitCreateTrip(event)" style="display:flex;flex-direction:column;gap:10px;">
+  <h3 style="margin:0 0 4px;">新增一趟行程規劃</h3>
+
+  <div>
+    <label style="font-size:13px;font-weight:600;">行程代碼（英數與連字號）*</label>
+    <input id="cr-code" class="input" required placeholder="japan-trip-0201"
+           oninput="AuthTab.onCreateCodeInput(this.value)" />
+    <div id="create-code-hint" style="font-size:12px;margin-top:4px;"></div>
+  </div>
+
+  <div>
+    <label style="font-size:13px;font-weight:600;">旅程名稱 *</label>
+    <input id="cr-title" class="input" required placeholder="例如：東京冬季美食五日遊" />
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div>
+      <label style="font-size:13px;font-weight:600;">出發日期 *</label>
+      <input id="cr-start" class="input" type="date" required />
+    </div>
+    <div>
+      <label style="font-size:13px;font-weight:600;">結束日期 *</label>
+      <input id="cr-end" class="input" type="date" required />
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+    <div>
+      <label style="font-size:13px;font-weight:600;">當地幣別</label>
+      <select id="cr-currency" class="select">
+        <option value="JPY">JPY 日圓</option>
+        <option value="KRW">KRW 韓元</option>
+        <option value="USD">USD 美元</option>
+        <option value="EUR">EUR 歐元</option>
+        <option value="THB">THB 泰銖</option>
+        <option value="TWD">TWD 新台幣</option>
+      </select>
+    </div>
+    <div>
+      <label style="font-size:13px;font-weight:600;">行程時區</label>
+      <select id="cr-tz" class="select">
+        <option value="Asia/Tokyo">日本 UTC+9</option>
+        <option value="Asia/Seoul">韓國 UTC+9</option>
+        <option value="Asia/Taipei">台灣 UTC+8</option>
+        <option value="Asia/Bangkok">泰國 UTC+7</option>
+        <option value="Europe/London">英國</option>
+        <option value="America/Los_Angeles">美西</option>
+      </select>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+    <div>
+      <label style="font-size:13px;font-weight:600;">你的旅伴暱稱（建立者身分）*</label>
+      <input id="cr-nickname" class="input" required placeholder="例如：Jun" />
+    </div>
+    <div>
+      <label style="font-size:13px;font-weight:600;">頭像</label>
+      <select id="cr-avatar" class="select">
+        <option value="🙂">🙂</option>
+        <option value="🧳">🧳</option>
+        <option value="🍜">🍜</option>
+        <option value="📸">📸</option>
+        <option value="🚆">🚆</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" type="submit" style="margin-top:6px;">檢查代碼並建立旅程</button>
+</form></div>
+
+<script>
+  window.AuthTab = (() => {
+    let loadedTrip = null;
+    let loadedMembers = [];
+    const AVATARS = ['🙂', '🧳', '🍜', '📸', '🛍️', '🚆', '🌸', '🐻', '🦊', '🐧'];
+    const COLORS = ['#2563EB', '#0D9488', '#D97706', '#DC2626', '#7C3AED', '#DB2777'];
+
+    function switchSub(sub) {
+      document.querySelectorAll('#auth-subtabs .sub-tab-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sub === sub);
+      });
+      document.getElementById('auth-sub-join').classList.toggle('hidden', sub !== 'join');
+      document.getElementById('auth-sub-create').classList.toggle('hidden', sub !== 'create');
+    }
+
+    function renderCurrentSession() {
+      const box = document.getElementById('auth-current-session');
+      const s = App.state.session;
+      if (s && s.tripCode && s.member) {
+        box.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12px;color:#64748b;">目前已記住登入狀態</div>
+              <div style="font-weight:700;">${s.member.avatar || '🙂'} ${s.member.nickname} · ${s.trip ? s.trip.title : s.tripCode}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm btn-primary" type="button" onclick="App.switchTab('overview')">進入行程</button>
+              <button class="btn btn-sm" type="button" onclick="App.clearSession()">切換/登出</button>
+            </div>
+          </div>`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    async function lookupTrip() {
+      const code = document.getElementById('auth-code-input').value.trim();
+      if (!code) return App.toast('請輸入行程代碼', 'error');
+      try {
+        const res = await Api.call('apiJoinTripByCode', code);
+        loadedTrip = res.data.trip;
+        loadedMembers = res.data.members || [];
+        renderIdentityCards();
+      } catch (_) {}
+    }
+
+    function renderIdentityCards() {
+      const area = document.getElementById('auth-identity-area');
+      const titleEl = document.getElementById('auth-trip-found-title');
+      const grid = document.getElementById('auth-member-grid');
+      if (!loadedTrip) { area.classList.add('hidden'); return; }
+
+      titleEl.innerHTML = `<strong>${loadedTrip.title}</strong> <span class="badge">${loadedTrip.start_date} ～ ${loadedTrip.end_date}</span>`;
+      const cardsHtml = loadedMembers.map((m, idx) => `
+        <button type="button" class="card" style="margin:0;text-align:center;cursor:pointer;border-top:4px solid ${m.color_hex || '#2563EB'};"
+                onclick="AuthTab.pickMember(${idx})">
+          <div style="font-size:28px;margin-bottom:4px;">${m.avatar || '🙂'}</div>
+          <div style="font-weight:700;">${m.nickname}</div>
+        </button>
+      `).join('');
+
+      const addCard = `
+        <button type="button" class="card" style="margin:0;text-align:center;cursor:pointer;border:2px dashed #cbd5e1;color:#64748b;"
+                onclick="AuthTab.openAddMemberModal()">
+          <div style="font-size:28px;margin-bottom:4px;">＋</div>
+          <div style="font-weight:600;">新增我的身分</div>
+        </button>
+      `;
+
+      grid.innerHTML = cardsHtml + addCard;
+      area.classList.remove('hidden');
+    }
+
+    function pickMember(idx) {
+      const m = loadedMembers[idx];
+      if (!loadedTrip || !m) return;
+      App.saveSession(loadedTrip.trip_code, loadedTrip, m);
+      App.toast(`歡迎回來，${m.nickname}！`, 'success');
+      App.switchTab('overview');
+    }
+
+    function openAddMemberModal() {
+      if (!loadedTrip) return;
+      App.openModal('建立你的旅伴身分', `
+        <label style="font-size:13px;font-weight:600;">暱稱</label>
+        <input id="new-member-nick" class="input" placeholder="例如：Jun、Amy" style="margin:6px 0 12px;" />
+        <label style="font-size:13px;font-weight:600;">選擇頭像</label>
+        <select id="new-member-avatar" class="select" style="margin:6px 0 12px;">
+          ${AVATARS.map(a => `<option value="${a}">${a}</option>`).join('')}
+        </select>
+        <label style="font-size:13px;font-weight:600;">代表色</label>
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          ${COLORS.map((c, i) => `<input type="radio" name="nm-color" value="${c}" ${i === 0 ? 'checked' : ''} style="accent-color:${c};width:22px;height:22px;" />`).join('')}
+        </div>
+      `, `
+        <button class="btn" type="button" onclick="App.closeModal()">取消</button>
+        <button class="btn btn-primary" type="button" onclick="AuthTab.submitNewMember()">建立並進入</button>
+      `);
+    }
+
+    async function submitNewMember() {
+      const nickname = document.getElementById('new-member-nick').value.trim();
+      const avatar = document.getElementById('new-member-avatar').value;
+      const colorEl = document.querySelector('input[name="nm-color"]:checked');
+      if (!nickname) return App.toast('請輸入暱稱', 'error');
+
+      try {
+        const res = await Api.call('apiCreateMember', {
+          trip_code: loadedTrip.trip_code,
+          nickname,
+          avatar,
+          color_hex: colorEl ? colorEl.value : '#2563EB'
+        });
+        App.closeModal();
+        App.saveSession(loadedTrip.trip_code, loadedTrip, res.data.member);
+        App.toast('已建立身分並登入！', 'success');
+        App.switchTab('overview');
+      } catch (_) {}
+    }
+
+    let checkTimer = null;
+    function onCreateCodeInput(val) {
+      const hint = document.getElementById('create-code-hint');
+      clearTimeout(checkTimer);
+      if (!val.trim()) { hint.textContent = ''; return; }
+      hint.textContent = '檢查代碼中...';
+      hint.style.color = '#64748b';
+      checkTimer = setTimeout(async () => {
+        try {
+          const res = await Api.call('apiCheckTripCode', val);
+          hint.textContent = `${res.data.available ? '✅' : '⚠️'} ${res.data.reason}（實際代碼：${res.data.normalized}）`;
+          hint.style.color = res.data.available ? '#059669' : '#dc2626';
+        } catch (_) {}
+      }, 450);
+    }
+
+    async function submitCreateTrip(e) {
+      e.preventDefault();
+      const payload = {
+        trip_code: document.getElementById('cr-code').value.trim(),
+        title: document.getElementById('cr-title').value.trim(),
+        start_date: document.getElementById('cr-start').value,
+        end_date: document.getElementById('cr-end').value,
+        timezone: document.getElementById('cr-tz').value,
+        base_currency: document.getElementById('cr-currency').value,
+        nickname: document.getElementById('cr-nickname').value.trim(),
+        avatar: document.getElementById('cr-avatar').value
+      };
+      try {
+        const res = await Api.call('apiCreateTripWithCreator', payload);
+        App.saveSession(res.data.trip.trip_code, res.data.trip, res.data.member);
+        App.toast('旅程與身分建立完成！', 'success');
+        App.switchTab('overview');
+      } catch (_) {}
+    }
+
+    App.registerModule('auth', {
+      onMount() {
+        renderCurrentSession();
+        if (App.state.session && App.state.session.tripCode) {
+          document.getElementById('auth-code-input').value = App.state.session.tripCode;
+        }
+      }
+    });
+
+    return { switchSub, lookupTrip, pickMember, openAddMemberModal, submitNewMember, onCreateCodeInput, submitCreateTrip };
+  })();
+</script></section>
+      <section id="tab-overview" class="tab-panel hidden" data-module="overview"><div class="sub-tabs" id="ov-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="dash" onclick="OverviewTab.switchSub('dash')">🏠 總覽提醒</button>
+  <button class="sub-tab-btn" type="button" data-sub="stay" onclick="OverviewTab.switchSub('stay')">✈️ 航班住宿</button>
+  <button class="sub-tab-btn" type="button" data-sub="pack" onclick="OverviewTab.switchSub('pack')">🧳 行李清單</button>
+  <button class="sub-tab-btn" type="button" data-sub="rem" onclick="OverviewTab.switchSub('rem')">⏰ 行前提醒</button>
+</div>
+
+<div id="ov-sub-dash"></div>
+<div id="ov-sub-stay" class="hidden"></div>
+<div id="ov-sub-pack" class="hidden"></div>
+<div id="ov-sub-rem" class="hidden"></div>
+
+<script>
+  window.OverviewTab = (() => {
+    let bundle = null;
+
+    const TZ_OPTIONS = [
+      { value: 'UTC+8', label: '台灣/港澳/新馬 (UTC+8)' },
+      { value: 'UTC+9', label: '日本/韓國 (UTC+9)' },
+      { value: 'UTC+7', label: '泰國/越南 (UTC+7)' },
+      { value: 'UTC+10', label: '雪梨/關島 (UTC+10)' },
+      { value: 'UTC+1', label: '歐洲中歐 (UTC+1)' },
+      { value: 'UTC+0', label: '英國倫敦 (UTC+0)' },
+      { value: 'UTC-5', label: '美東紐約 (UTC-5)' },
+      { value: 'UTC-8', label: '美西洛杉磯 (UTC-8)' }
+    ];
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function parseTzPair(raw, dir) {
+      const s = String(raw || '');
+      if (s.includes('|')) {
+        const [depTz, arrTz] = s.split('|');
+        return { depTz: depTz.trim() || 'UTC+8', arrTz: arrTz.trim() || 'UTC+9' };
+      }
+      const m = s.match(/UTC[+-]\d+(?:\.\d+)?/i);
+      const single = m ? m[0].toUpperCase() : 'UTC+9';
+      return dir === 'in' ? { depTz: single, arrTz: 'UTC+8' } : { depTz: 'UTC+8', arrTz: single };
+    }
+
+    function tzOffsetHours(tzStr) {
+      const m = String(tzStr || '').match(/UTC([+-]?\d+(?:\.\d+)?)/i);
+      return m ? Number(m[1]) : 8;
+    }
+
+     
+    function calcFlightDuration(depTime, depTz, arrTime, arrTz) {
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(depTime || '') || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(arrTime || '')) return '';
+      const depMs = Date.parse(depTime.slice(0, 16) + ':00Z') - tzOffsetHours(depTz) * 3600000;
+      const arrMs = Date.parse(arrTime.slice(0, 16) + ':00Z') - tzOffsetHours(arrTz) * 3600000;
+      const mins = Math.round((arrMs - depMs) / 60000);
+      if (isNaN(mins) || mins <= 0) return '';
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `飛行約 ${h} 小時${m ? ' ' + m + ' 分' : ''}`;
+    }
+
+    function fmtLocalDt(v) {
+      if (!v) return '未填時間';
+      return String(v).replace('T', ' ').slice(0, 16);
+    }
+
+    function toDatetimeLocalVal(v) {
+      if (!v) return '';
+      const m = String(v).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+      return m ? `${m[1]}T${m[2]}` : '';
+    }
+
+    function switchSub(sub) {
+      document.querySelectorAll('#ov-subtabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      ['dash', 'stay', 'pack', 'rem'].forEach(k => document.getElementById(`ov-sub-${k}`).classList.toggle('hidden', k !== sub));
+    }
+
+    async function load() {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      try {
+        const res = await Api.call('apiGetOverviewBundle', code);
+        bundle = res.data;
+        App.saveSession(code, bundle.trip, App.state.session.member);
+        renderAll();
+      } catch (_) {}
+    }
+
+    function renderAll() {
+      if (!bundle) return;
+      renderDash();
+      renderStayFlight();
+      renderPacking();
+      renderReminders();
+    }
+
+    function renderDash() {
+      const el = document.getElementById('ov-sub-dash');
+      const smart = App.getSmartDefaultDay(bundle.trip);
+      const { missingNights, pendingStays } = bundle.stayCheck || { missingNights: [], pendingStays: [] };
+      const packDone = bundle.packing.filter(p => String(p.checked) === 'true').length;
+      const remPending = bundle.reminders.filter(r => String(r.done) !== 'true').length;
+
+      let statusText = '';
+      if (smart.mode === 'before') statusText = `距離出發還有 <strong>${smart.daysUntil}</strong> 天`;
+      else if (smart.mode === 'during') statusText = `旅途進行中！今天是 <strong>Day ${smart.day}</strong>`;
+      else statusText = `旅程已圓滿結束（回顧模式）`;
+
+      el.innerHTML = `
+        <div class="card">
+          <div style="font-size:12px;color:#64748b;">${esc(bundle.trip.start_date)} ～ ${esc(bundle.trip.end_date)} · ${esc(bundle.trip.base_currency)}</div>
+          <h2 style="margin:4px 0 6px;font-size:20px;">${esc(bundle.trip.title)}</h2>
+          <div style="font-size:14px;color:#2563eb;">${statusText}</div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" type="button" onclick="App.switchTab('planner')">前往今日行程</button>
+            <button class="btn btn-sm" type="button" onclick="OverviewTab.switchSub('stay')">檢視航班住宿</button>
+          </div>
+        </div>
+
+        ${(missingNights.length > 0 || pendingStays.length > 0) ? `
+          <div class="card" style="background:#fef2f2;border-color:#fecaca;">
+            <div style="font-weight:700;color:#b91c1c;margin-bottom:4px;">🚨 住宿尚未完全確認</div>
+            ${missingNights.length > 0 ? `<div style="font-size:13px;color:#7f1d1d;">缺少已確認住宿的夜晚：<strong>${missingNights.join('、')}</strong></div>` : ''}
+            ${pendingStays.length > 0 ? `<div style="font-size:13px;color:#7f1d1d;margin-top:4px;">待確認訂單：${pendingStays.map(s => esc(s.name)).join('、')}</div>` : ''}
+          </div>
+        ` : `<div class="card" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;font-size:13px;">✅ 整趟旅程每晚住宿皆已完成確認！</div>`}
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <div class="card" style="margin:0;text-align:center;cursor:pointer;" onclick="OverviewTab.switchSub('stay')">
+            <div style="font-size:20px;font-weight:700;">${bundle.flights.length}</div>
+            <div style="font-size:12px;color:#64748b;">航班紀錄</div>
+          </div>
+          <div class="card" style="margin:0;text-align:center;cursor:pointer;" onclick="OverviewTab.switchSub('pack')">
+            <div style="font-size:20px;font-weight:700;">${packDone}/${bundle.packing.length}</div>
+            <div style="font-size:12px;color:#64748b;">行李已打包</div>
+          </div>
+          <div class="card" style="margin:0;text-align:center;cursor:pointer;" onclick="OverviewTab.switchSub('rem')">
+            <div style="font-size:20px;font-weight:700;">${remPending}</div>
+            <div style="font-size:12px;color:#64748b;">待辦提醒</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStayFlight() {
+      const el = document.getElementById('ov-sub-stay');
+      const flightsHtml = bundle.flights.map(f => {
+        const { depTz, arrTz } = parseTzPair(f.timezone, f.direction);
+        const durText = calcFlightDuration(f.dep_time, depTz, f.arr_time, arrTz);
+        return `
+          <div class="card" style="padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${f.direction === 'out' ? '🛫 去程' : f.direction === 'in' ? '🛬 回程' : '✈️ 航段'} ${esc(f.airline_flight_no)}</strong>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm" type="button" onclick="OverviewTab.openFlightModal('${esc(f.flight_id)}')">編輯</button>
+                <button class="btn btn-sm" type="button" onclick="OverviewTab.delFlight('${esc(f.flight_id)}')">刪</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:8px;background:#f8fafc;padding:8px 10px;border-radius:10px;">
+              <div>
+                <div style="font-weight:700;font-size:14px;">${esc(f.dep_airport)}</div>
+                <div style="font-size:12px;color:#334155;">${esc(fmtLocalDt(f.dep_time))}</div>
+                <div style="font-size:11px;color:#64748b;">出發當地 ${esc(depTz)}</div>
+              </div>
+              <div style="text-align:center;font-size:11px;color:#64748b;">
+                <div>✈️ →</div>
+                ${durText ? `<div>${durText}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div style="font-weight:700;font-size:14px;">${esc(f.arr_airport)}</div>
+                <div style="font-size:12px;color:#334155;">${esc(fmtLocalDt(f.arr_time))}</div>
+                <div style="font-size:11px;color:#64748b;">抵達當地 ${esc(arrTz)}</div>
+              </div>
+            </div>
+            ${f.booking_ref ? `<div style="font-size:12px;color:#64748b;margin-top:6px;">訂位代號：${esc(f.booking_ref)} ${f.terminal ? '· 航廈 ' + esc(f.terminal) : ''}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const staysHtml = bundle.accommodations.map(a => {
+        const isOk = String(a.status) === 'confirmed';
+        return `
+          <div class="card" style="padding:10px 12px;border-left:4px solid ${isOk ? '#10b981' : '#f59e0b'};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <strong>${esc(a.name)}</strong>
+                <span class="badge ${isOk ? 'badge-ok' : 'badge-warn'}">${isOk ? '已確認' : '待確認'}</span>
+                <div style="font-size:12px;color:#64748b;margin-top:2px;">${esc(a.check_in)} ～ ${esc(a.check_out)} ${a.booking_ref ? '· 代號 ' + esc(a.booking_ref) : ''}</div>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm" type="button" onclick="OverviewTab.toggleStay('${esc(a.acc_id)}','${isOk ? 'pending' : 'confirmed'}')">${isOk ? '改待確認' : '標已確認'}</button>
+                <button class="btn btn-sm" type="button" onclick="OverviewTab.delStay('${esc(a.acc_id)}')">刪除</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;">航班總覽</h3>
+          <button class="btn btn-sm btn-primary" type="button" onclick="OverviewTab.openFlightModal()">＋ 新增航班</button>
+        </div>
+        ${flightsHtml || `<div class="card" style="color:#64748b;font-size:13px;">尚未新增航班。</div>`}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px;">
+          <h3 style="margin:0;">住宿確認清單</h3>
+          <button class="btn btn-sm btn-primary" type="button" onclick="OverviewTab.openStayModal()">＋ 新增住宿</button>
+        </div>
+        ${staysHtml || `<div class="card" style="color:#64748b;font-size:13px;">尚未新增住宿。</div>`}
+      `;
+    }
+
+    function openFlightModal(flightId, externalFlight, onSavedCallback) {
+      const f = externalFlight || (flightId && bundle ? bundle.flights.find(x => x.flight_id === flightId) : null);
+      const dir = f ? (f.direction || 'out') : 'out';
+      const { depTz, arrTz } = parseTzPair(f ? f.timezone : '', dir);
+      const defaultDate = (bundle && bundle.trip && bundle.trip.start_date) || (App.state.session.trip && App.state.session.trip.start_date) || '';
+      const tzSelectOpts = sel => TZ_OPTIONS.map(o => `<option value="${o.value}" ${o.value === sel ? 'selected' : ''}>${o.label}</option>`).join('');
+
+      window._flightModalOnSaved = onSavedCallback || null;
+
+      App.openModal(f ? '編輯航班資訊（當地時間）' : '新增航班（當地時間）', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select id="fm-dir" class="select">
+              <option value="out" ${dir === 'out' ? 'selected' : ''}>🛫 去程</option>
+              <option value="in" ${dir === 'in' ? 'selected' : ''}>🛬 回程</option>
+              <option value="other" ${dir === 'other' ? 'selected' : ''}>✈️ 中轉/其他</option>
+            </select>
+            <input id="fm-no" class="input" placeholder="航班編號（如 JX800）" value="${esc(f ? f.airline_flight_no : '')}" />
+          </div>
+
+          <div style="padding:8px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+            <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">出發地資訊（請填出發地「當地時間」）</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+              <input id="fm-dep" class="input" placeholder="機場代碼（如 TPE）" value="${esc(f ? f.dep_airport : '')}" />
+              <select id="fm-dep-tz" class="select">${tzSelectOpts(depTz)}</select>
+            </div>
+            <input id="fm-dt" class="input" type="datetime-local" value="${esc(toDatetimeLocalVal(f ? f.dep_time : (defaultDate ? defaultDate + 'T08:30' : '')))}" />
+          </div>
+
+          <div style="padding:8px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+            <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:4px;">目的地資訊（請填抵達地「當地時間」）</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+              <input id="fm-arr" class="input" placeholder="機場代碼（如 NRT）" value="${esc(f ? f.arr_airport : '')}" />
+              <select id="fm-arr-tz" class="select">${tzSelectOpts(arrTz)}</select>
+            </div>
+            <input id="fm-at" class="input" type="datetime-local" value="${esc(toDatetimeLocalVal(f ? f.arr_time : (defaultDate ? defaultDate + 'T12:30' : '')))}" />
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="fm-term" class="input" placeholder="航廈（如 T2）" value="${esc(f ? f.terminal : '')}" />
+            <input id="fm-ref" class="input" placeholder="訂位代號" value="${esc(f ? f.booking_ref : '')}" />
+          </div>
+          <input id="fm-notes" class="input" placeholder="備註（選填）" value="${esc(f ? f.notes : '')}" />
+        </div>
+      `, `
+        <button class="btn" type="button" onclick="App.closeModal()">取消</button>
+        <button class="btn btn-primary" type="button" onclick="OverviewTab.submitFlight('${esc(f ? f.flight_id : '')}', ${f ? Number(f.version || 1) : 0})">儲存航班</button>
+      `);
+    }
+
+    async function submitFlight(flightId, baseVersion) {
+      const patch = {
+        direction: document.getElementById('fm-dir').value,
+        airline_flight_no: document.getElementById('fm-no').value.trim(),
+        dep_airport: document.getElementById('fm-dep').value.trim().toUpperCase(),
+        arr_airport: document.getElementById('fm-arr').value.trim().toUpperCase(),
+        dep_time: document.getElementById('fm-dt').value,
+        arr_time: document.getElementById('fm-at').value,
+        timezone: `${document.getElementById('fm-dep-tz').value}|${document.getElementById('fm-arr-tz').value}`,
+        terminal: document.getElementById('fm-term').value.trim(),
+        booking_ref: document.getElementById('fm-ref').value.trim(),
+        notes: document.getElementById('fm-notes').value.trim()
+      };
+      if (!flightId) {
+        await Api.call('apiCreateFlight', Object.assign({}, patch, {
+          trip_code: App.state.session.tripCode, actor: App.getActorName()
+        }));
+      } else {
+        await Api.callWithConflict('apiUpdateFlight', choice => ({
+          flight_id: flightId,
+          baseVersion: choice ? choice.baseVersion : baseVersion,
+          patch: choice ? choice.mergedPatch : patch,
+          actor: App.getActorName()
+        }));
+      }
+      App.closeModal();
+      if (typeof window._flightModalOnSaved === 'function') {
+        const cb = window._flightModalOnSaved;
+        window._flightModalOnSaved = null;
+        await cb();
+      } else {
+        await load();
+      }
+      App.refreshAlerts();
+    }
+
+    function openStayModal() {
+      App.openModal('新增住宿', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="sm-name" class="input" placeholder="飯店／民宿名稱 *" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="sm-in" class="input" type="date" value="${esc(bundle.trip.start_date)}" />
+            <input id="sm-out" class="input" type="date" value="${esc(bundle.trip.end_date)}" />
+          </div>
+          <select id="sm-status" class="select"><option value="pending">待確認（會提醒）</option><option value="confirmed">已確認</option></select>
+          <input id="sm-ref" class="input" placeholder="訂房代號（選填）" />
+          <input id="sm-addr" class="input" placeholder="地址（選填）" />
+        </div>
+      `, `<button class="btn" onclick="App.closeModal()">取消</button><button class="btn btn-primary" onclick="OverviewTab.submitStay()">儲存</button>`);
+    }
+
+    async function submitStay() {
+      const name = document.getElementById('sm-name').value.trim();
+      if (!name) return App.toast('請填寫住宿名稱', 'error');
+      await Api.call('apiCreateAccommodation', {
+        trip_code: App.state.session.tripCode,
+        name, check_in: document.getElementById('sm-in').value, check_out: document.getElementById('sm-out').value,
+        status: document.getElementById('sm-status').value, booking_ref: document.getElementById('sm-ref').value,
+        address: document.getElementById('sm-addr').value, actor: App.getActorName()
+      });
+      App.closeModal(); await load(); App.refreshAlerts();
+    }
+
+    async function toggleStay(id, status) {
+      await Api.call('apiToggleAccommodationStatus', id, status, App.getActorName());
+      await load(); App.refreshAlerts();
+    }
+    async function delFlight(id) { await Api.call('apiDeleteFlight', id, App.getActorName()); await load(); }
+    async function delStay(id) { await Api.call('apiDeleteAccommodation', id, App.getActorName()); await load(); App.refreshAlerts(); }
+
+    function renderPacking() {
+      const el = document.getElementById('ov-sub-pack');
+      el.innerHTML = `
+        <div class="card" style="display:flex;gap:8px;">
+          <input id="pk-input" class="input" placeholder="新增行李項目（會提示重複）..." onkeydown="if(event.key==='Enter') OverviewTab.addPacking();" />
+          <button class="btn btn-primary" type="button" style="flex:0 0 auto;" onclick="OverviewTab.addPacking()">＋</button>
+        </div>
+        ${bundle.packing.map(p => {
+          const done = String(p.checked) === 'true';
+          return `
+            <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;${done ? 'text-decoration:line-through;color:#94a3b8;' : ''}">
+                <input type="checkbox" ${done ? 'checked' : ''} onchange="OverviewTab.togglePack('${esc(p.pack_id)}', this.checked)" />
+                <span>${esc(p.item_name)}</span>
+              </label>
+              <button class="btn btn-sm" type="button" onclick="OverviewTab.delPack('${esc(p.pack_id)}')">刪除</button>
+            </div>`;
+        }).join('') || `<div class="card" style="color:#64748b;font-size:13px;">尚未新增行李項目。</div>`}
+      `;
+    }
+
+    async function addPacking() {
+      const input = document.getElementById('pk-input');
+      const name = input.value.trim();
+      if (!name) return;
+      const dups = FuzzySearch.search(bundle.packing, name, p => [p.item_name], { minScore: 60, limit: 1 });
+      if (dups.length > 0 && !confirm(`清單已有相似項目「${dups[0].item.item_name}」，確定仍要新增？`)) return;
+      await Api.call('apiCreatePacking', { trip_code: App.state.session.tripCode, item_name: name, actor: App.getActorName() });
+      input.value = ''; await load();
+    }
+    async function togglePack(id, checked) { await Api.call('apiTogglePacking', id, checked, App.getActorName()); await load(); }
+    async function delPack(id) { await Api.call('apiDeletePacking', id, App.getActorName()); await load(); }
+
+    function renderReminders() {
+      const el = document.getElementById('ov-sub-rem');
+      el.innerHTML = `
+        <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="rm-input" class="input" style="flex:1;min-width:160px;" placeholder="新增自訂行前提醒..." />
+          <input id="rm-date" class="input" type="date" style="width:150px;" />
+          <button class="btn btn-primary" type="button" onclick="OverviewTab.addReminder()">＋</button>
+          <button class="btn btn-sm" type="button" onclick="OverviewTab.seedReminders()">一鍵帶入常用模板</button>
+        </div>
+        ${bundle.reminders.map(r => {
+          const done = String(r.done) === 'true';
+          return `
+            <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;${done ? 'text-decoration:line-through;color:#94a3b8;' : ''}">
+                <input type="checkbox" ${done ? 'checked' : ''} onchange="OverviewTab.toggleRem('${esc(r.reminder_id)}', this.checked)" />
+                <div>
+                  <div>${esc(r.title)}</div>
+                  <div style="font-size:11px;color:#64748b;">${esc(r.remind_date || '')} ${r.category ? '· ' + esc(r.category) : ''}</div>
+                </div>
+              </label>
+            </div>`;
+        }).join('') || `<div class="card" style="color:#64748b;font-size:13px;">尚無提醒，點上方「一鍵帶入常用模板」快速建立！</div>`}
+      `;
+    }
+
+    async function addReminder() {
+      const title = document.getElementById('rm-input').value.trim();
+      if (!title) return;
+      await Api.call('apiCreateReminder', {
+        trip_code: App.state.session.tripCode, title,
+        remind_date: document.getElementById('rm-date').value, actor: App.getActorName()
+      });
+      await load(); App.refreshAlerts();
+    }
+    async function seedReminders() {
+      await Api.call('apiSeedDefaultReminders', App.state.session.tripCode, bundle.trip.start_date, App.getActorName());
+      await load(); App.refreshAlerts();
+    }
+    async function toggleRem(id, done) { await Api.call('apiToggleReminder', id, done, App.getActorName()); await load(); App.refreshAlerts(); }
+
+    App.registerModule('overview', {
+      onMount() { load(); },
+      getAlerts(state) {
+        if (!state.session.tripCode || !bundle || !bundle.stayCheck) return [];
+        const alerts = [];
+        const { missingNights, pendingStays } = bundle.stayCheck;
+        if (missingNights.length > 0) alerts.push({ icon: '🏨', text: `有 ${missingNights.length} 晚住宿尚未確認（${missingNights[0]} 等）`, targetTab: 'overview' });
+        else if (pendingStays.length > 0) alerts.push({ icon: '🏨', text: `有 ${pendingStays.length} 筆住宿訂單待確認`, targetTab: 'overview' });
+        return alerts;
+      }
+    });
+
+    return {
+      switchSub, openFlightModal, submitFlight, openStayModal, submitStay,
+      toggleStay, delFlight, delStay, addPacking, togglePack, delPack,
+      addReminder, seedReminders, toggleRem, parseTzPair
+    };
+  })();
+</script></section>
+      <section id="tab-planner" class="tab-panel hidden" data-module="planner"><div class="sub-tabs" id="plan-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="edit" onclick="PlannerTab.switchSub('edit')">✏️ 編輯行程</button>
+  <button class="sub-tab-btn" type="button" data-sub="timeline" onclick="PlannerTab.switchSub('timeline')">🕒 時間軸</button>
+  <button class="sub-tab-btn" type="button" data-sub="map" onclick="PlannerTab.switchSub('map')">🗺️ 完整地圖</button>
+</div>
+
+
+<div id="plan-day-tabs" class="sub-tabs"></div>
+
+
+<div id="plan-picker-wrap" class="card" style="padding:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <strong style="font-size:13px;">🗺️ 地圖選點（點圓點預覽並加入）</strong>
+      <button class="btn btn-sm" type="button" onclick="PlannerTab.togglePickerMap()" id="btn-toggle-picker">收合</button>
+    </div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;">
+      <button class="btn btn-sm" type="button" onclick="PlannerTab.focusAirport()">🛬 機場</button>
+      <button class="btn btn-sm" type="button" onclick="PlannerTab.focusDayRoute()">📍 今日路線</button>
+    </div>
+  </div>
+  <div id="plan-picker-body" style="margin-top:8px;">
+    <div class="sub-tabs" id="plan-map-filters" style="margin-bottom:6px;padding-bottom:2px;">
+      <button class="sub-tab-btn active" type="button" data-f="all" onclick="PlannerTab.setMapFilter('all')">全部</button>
+      <button class="sub-tab-btn" type="button" data-f="food" onclick="PlannerTab.setMapFilter('food')">🍜 餐廳咖啡</button>
+      <button class="sub-tab-btn" type="button" data-f="sightseeing" onclick="PlannerTab.setMapFilter('sightseeing')">🏛️ 景點體驗</button>
+      <button class="sub-tab-btn" type="button" data-f="scheduled" onclick="PlannerTab.setMapFilter('scheduled')">只看已排</button>
+    </div>
+    <div id="picker-map-canvas" style="width:100%;height:260px;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;background:#e2e8f0;"></div>
+  </div>
+</div>
+
+<div id="plan-sub-edit"></div>
+<div id="plan-sub-timeline" class="hidden"></div>
+<div id="plan-sub-map" class="hidden">
+  <div id="openfreemap-canvas" style="width:100%;height:62dvh;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;background:#e2e8f0;"></div>
+</div>
+
+<script>
+  window.PlannerTab = (() => {
+    let trip = null;
+    let items = [];
+    let passes = [];
+    let ideas = [];
+    let flights = [];
+    let accommodations = [];
+    let airportCenter = null;
+    let fallbackCenter = null;
+    let currentDay = 1;
+    let currentSub = 'edit';
+    let mapFilter = 'all';
+    let pickerOpen = true;
+    let dayInitialized = false;
+    let sortableInst = null;
+
+    const CAT_ICON = { sightseeing: '🏛️', food: '🍜', cafe: '☕', shopping: '🛍️', hotel: '🏨', transport: '🚆', experience: '🎟️', other: '📌' };
+    const MODE_ICON = { transit: '🚆 大眾運輸', walk: '🚶 步行', drive: '🚗 開車', bike: '🚲 騎車', taxi: '🚕 計程車' };
+    const WEEK_SHORT = ['日', '一', '二', '三', '四', '五', '六'];
+    const WEEK_FULL = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    const WEEK_EN = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function toMin(hhmm) {
+      const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    }
+    function fmtMin(total) {
+      const h = Math.floor((total + 1440) / 60) % 24;
+      const m = (total + 1440) % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function parseTzPair(raw, dir) {
+      if (window.OverviewTab && OverviewTab.parseTzPair) return OverviewTab.parseTzPair(raw, dir);
+      const s = String(raw || '');
+      if (s.includes('|')) { const [d, a] = s.split('|'); return { depTz: d, arrTz: a }; }
+      return { depTz: 'UTC+8', arrTz: s || 'UTC+9' };
+    }
+
+    function getTripDayCount() {
+      if (!trip || !trip.start_date || !trip.end_date) return 5;
+      const s = new Date(trip.start_date + 'T00:00:00');
+      const e = new Date(trip.end_date + 'T00:00:00');
+      return Math.max(1, Math.round((e - s) / 86400000) + 1);
+    }
+
+    function getDayDateObj(dayNum) {
+      if (!trip || !trip.start_date) return null;
+      const d = new Date(trip.start_date + 'T00:00:00');
+      d.setDate(d.getDate() + dayNum - 1);
+      return d;
+    }
+
+    function getDayDateStr(dayNum) {
+      const d = getDayDateObj(dayNum);
+      if (!d) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDayDateLabel(dayNum) {
+      const d = getDayDateObj(dayNum);
+      if (!d) return `Day ${dayNum}`;
+      return `Day ${dayNum} (${d.getMonth() + 1}/${d.getDate()} ${WEEK_SHORT[d.getDay()]})`;
+    }
+
+    function getDayFullHeader(dayNum) {
+      const d = getDayDateObj(dayNum);
+      if (!d) return `Day ${dayNum}`;
+      return `${getDayDateStr(dayNum)} ${WEEK_FULL[d.getDay()]}`;
+    }
+
+     
+    function getStayForNight(dayNum) {
+      const dateStr = getDayDateStr(dayNum);
+      if (!dateStr || !accommodations.length) return null;
+      const matches = accommodations.filter(a =>
+        a.check_in && a.check_out && dateStr >= String(a.check_in) && dateStr < String(a.check_out)
+      );
+      if (matches.length === 0) return null;
+      return matches.find(a => String(a.status) === 'confirmed') || matches[0];
+    }
+
+     
+    function getDepartureStay(dayNum) {
+      if (dayNum > 1) {
+        const prevNight = getStayForNight(dayNum - 1);
+        if (prevNight) return prevNight;
+      }
+      return getStayForNight(dayNum);
+    }
+
+    function isPossiblyClosed(item, dayNum) {
+      const d = getDayDateObj(dayNum);
+      if (!d || !item.idea_id) return false;
+      const idea = ideas.find(x => x.idea_id === item.idea_id);
+      const raw = idea && idea.closed_days ? String(idea.closed_days).toLowerCase() : '';
+      if (!raw) return false;
+      const wIdx = d.getDay();
+      return raw.includes(WEEK_EN[wIdx]) || raw.includes(WEEK_SHORT[wIdx]);
+    }
+
+    function parseFlexibleFlightTime(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return { date: '', time: '' };
+      let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})[T\s]+(\d{1,2}):(\d{2})/);
+      if (m) {
+        return {
+          date: `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`,
+          time: `${String(m[4]).padStart(2, '0')}:${m[5]}`
+        };
+      }
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+      if (m && trip && trip.start_date) {
+        const year = trip.start_date.slice(0, 4);
+        return {
+          date: `${year}-${String(m[1]).padStart(2, '0')}-${String(m[2]).padStart(2, '0')}`,
+          time: `${String(m[3]).padStart(2, '0')}:${m[4]}`
+        };
+      }
+      m = s.match(/(\d{1,2}):(\d{2})/);
+      if (m) return { date: '', time: `${String(m[1]).padStart(2, '0')}:${m[2]}` };
+      return { date: '', time: '' };
+    }
+
+    function diffDays(dateA, dateB) {
+      if (!dateA || !dateB) return null;
+      return Math.round((new Date(dateA + 'T00:00:00') - new Date(dateB + 'T00:00:00')) / 86400000);
+    }
+
+    function getFlightEventsForDay(dayNum) {
+      const dayCount = getTripDayCount();
+      const dateStr = getDayDateStr(dayNum);
+      if (!flights.length) return [];
+      const events = [];
+
+      flights.forEach(f => {
+        const { depTz, arrTz } = parseTzPair(f.timezone, f.direction);
+        const dep = parseFlexibleFlightTime(f.dep_time);
+        const arr = parseFlexibleFlightTime(f.arr_time);
+        const isOut = f.direction === 'out';
+        const isIn = f.direction === 'in';
+
+        const arrExactMatch = arr.date && arr.date === dateStr;
+        const arrFallbackDay1 = isOut && dayNum === 1 && (!arr.date || (diffDays(arr.date, dateStr) !== null && Math.abs(diffDays(arr.date, dateStr)) <= 1));
+        if ((arrExactMatch || arrFallbackDay1) && (isOut || f.direction === 'other')) {
+          const arrMin = toMin(arr.time);
+          const autoTag = !arrExactMatch ? '✨ 已自動帶入（去程落地）' : '';
+          events.push({
+            kind: 'arrival', flight: f, time: arr.time || '12:00',
+            bufferEndMin: arrMin !== null ? arrMin + 60 : null,
+            badge: `🛬 航班落地（${arrTz}）${autoTag ? ' · ' + autoTag : ''}`,
+            title: `${f.airline_flight_no || '航班'} 抵達 ${f.arr_airport || '目的地'}`,
+            subText: `${dep.time ? `出發 ${dep.date ? dep.date.slice(5) + ' ' : ''}${dep.time} (${depTz} ${f.dep_airport}) → ` : ''}落地 ${arr.date ? arr.date.slice(5) + ' ' : ''}${arr.time || '未填時間'} (${arrTz}) · 建議預留 60 分鐘通關${arrMin !== null ? '，最早約 ' + fmtMin(arrMin + 60) + ' 出關' : ''}`
+          });
+        }
+
+        const depExactMatch = dep.date && dep.date === dateStr;
+        const depFallbackLast = isIn && dayNum === dayCount && (!dep.date || (diffDays(dep.date, dateStr) !== null && Math.abs(diffDays(dep.date, dateStr)) <= 1));
+        if ((depExactMatch || depFallbackLast) && (isIn || f.direction === 'other')) {
+          const depMin = toMin(dep.time);
+          const checkInMin = depMin !== null ? depMin - 150 : null;
+          const autoTag = !depExactMatch ? '✨ 已自動帶入（回程起飛）' : '';
+          events.push({
+            kind: 'departure', flight: f, time: dep.time || '18:00',
+            checkInMin,
+            badge: `🛫 航班起飛（${depTz}）${autoTag ? ' · ' + autoTag : ''}`,
+            title: `${f.airline_flight_no || '航班'} 自 ${f.dep_airport || '當地機場'} 起飛`,
+            subText: `起飛 ${dep.date ? dep.date.slice(5) + ' ' : ''}${dep.time || '未填時間'} (${depTz})${arr.time ? ` → 抵達 ${arr.date ? arr.date.slice(5) + ' ' : ''}${arr.time} (${arrTz} ${f.arr_airport})` : ''} · 建議最晚 ${checkInMin !== null ? fmtMin(checkInMin) : '--:--'} 抵達報到`
+          });
+        }
+      });
+
+      return events.sort((a, b) => (toMin(a.time) || 0) - (toMin(b.time) || 0));
+    }
+
+    async function load() {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      try {
+        const res = await Api.call('apiGetPlannerBundle', code);
+        trip = res.data.trip;
+        items = res.data.items || [];
+        passes = res.data.passes || [];
+        ideas = res.data.ideas || [];
+        flights = res.data.flights || [];
+        accommodations = res.data.accommodations || [];
+        airportCenter = res.data.airportCenter || null;
+        fallbackCenter = res.data.fallbackCenter || null;
+
+        if (!dayInitialized) {
+          const smart = App.getSmartDefaultDay(trip);
+          currentDay = Math.min(getTripDayCount(), Math.max(1, smart.day));
+          dayInitialized = true;
+          if (smart.mode === 'during') App.toast(`已自動跳轉至今日行程：${getDayDateLabel(currentDay)}`);
+        }
+        renderDayTabs();
+        renderActiveSub();
+      } catch (_) {}
+    }
+
+    function editFlightById(flightId) {
+      const f = flights.find(x => x.flight_id === flightId);
+      if (!f || !window.OverviewTab) return;
+      OverviewTab.openFlightModal(flightId, f, async () => { await load(); });
+    }
+
+    function renderDayTabs() {
+      const count = getTripDayCount();
+      document.getElementById('plan-day-tabs').innerHTML = Array.from({ length: count }, (_, i) => i + 1).map(d => `
+        <button class="sub-tab-btn ${d === currentDay ? 'active' : ''}" type="button" onclick="PlannerTab.selectDay(${d})">
+          ${getDayDateLabel(d)}
+        </button>
+      `).join('');
+    }
+
+    function selectDay(d) { currentDay = d; renderDayTabs(); renderActiveSub(); }
+
+    function switchSub(sub) {
+      currentSub = sub;
+      document.querySelectorAll('#plan-subtabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      document.getElementById('plan-picker-wrap').classList.toggle('hidden', sub !== 'edit');
+      ['edit', 'timeline', 'map'].forEach(k => document.getElementById(`plan-sub-${k}`).classList.toggle('hidden', k !== sub));
+      renderActiveSub();
+    }
+
+    function togglePickerMap() {
+      pickerOpen = !pickerOpen;
+      document.getElementById('plan-picker-body').classList.toggle('hidden', !pickerOpen);
+      document.getElementById('btn-toggle-picker').textContent = pickerOpen ? '收合' : '展開';
+      if (pickerOpen) refreshPickerMap();
+    }
+
+    function setMapFilter(f) {
+      mapFilter = f;
+      document.querySelectorAll('#plan-map-filters .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.f === f));
+      refreshPickerMap();
+    }
+
+    function focusAirport() {
+      if (airportCenter) MapAdapter.flyTo('picker-map-canvas', airportCenter.lng, airportCenter.lat, 11);
+      else if (fallbackCenter) {
+        MapAdapter.flyTo('picker-map-canvas', fallbackCenter.lng, fallbackCenter.lat, 11.5);
+        App.toast('尚未設定航班抵達機場，已定位至住宿／預設城市');
+      }
+    }
+
+    function focusDayRoute() {
+      const dayItems = getDayItems();
+      if (dayItems.some(it => it.lat !== '' && it.lng !== '')) MapAdapter.fitItems('picker-map-canvas', dayItems);
+      else App.toast('今日行程尚未加入有座標的點位');
+    }
+
+    function refreshPickerMap() {
+      if (!pickerOpen || currentSub !== 'edit') return;
+      MapAdapter.renderPickerMap('picker-map-canvas', {
+        dayNum: currentDay, dayItems: getDayItems(), ideas,
+        airportCenter, fallbackCenter, filterMode: mapFilter,
+        onAddIdea: ideaId => quickAddFromMap(ideaId)
+      });
+    }
+
+    function getSuggestedStartTime(dayItems) {
+      const fEvents = getFlightEventsForDay(currentDay);
+      const arrival = fEvents.find(e => e.kind === 'arrival' && e.bufferEndMin !== null);
+      if (dayItems.length === 0) return arrival ? fmtMin(arrival.bufferEndMin) : '09:30';
+      const last = dayItems[dayItems.length - 1];
+      const lastStart = toMin(last.start_time);
+      if (lastStart !== null) return fmtMin(lastStart + (Number(last.duration_min) || 60) + 20);
+      return '14:00';
+    }
+
+    async function quickAddFromMap(ideaId) {
+      const idea = ideas.find(x => x.idea_id === ideaId);
+      if (!idea) return;
+      const suggestedTime = getSuggestedStartTime(getDayItems());
+      await Api.call('apiCreateItineraryItem', {
+        trip_code: App.state.session.tripCode, idea_id: idea.idea_id,
+        day_number: currentDay, start_time: suggestedTime,
+        duration_min: idea.category === 'food' ? 60 : 90,
+        category: idea.category || 'sightseeing', title: idea.title,
+        location_name: idea.region || idea.country || '',
+        map_url: idea.map_url || '', lat: idea.lat, lng: idea.lng,
+        transit_mode: 'transit', notes: idea.notes || '', actor: App.getActorName()
+      });
+      App.toast(`已將「${idea.title}」加入 Day ${currentDay}（預設 ${suggestedTime}）`, 'success');
+      await load();
+    }
+
+    function getDayItems() {
+      return items.filter(it => Number(it.day_number) === currentDay)
+        .sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+    }
+
+    function detectMealGaps(dayItems) {
+      const hasLunch = dayItems.some(it => { const s = toMin(it.start_time); return (it.category === 'food' || it.category === 'cafe') && s !== null && s >= 660 && s <= 870; });
+      const hasDinner = dayItems.some(it => { const s = toMin(it.start_time); return it.category === 'food' && s !== null && s >= 1020 && s <= 1260; });
+      const gaps = [];
+      if (dayItems.length >= 2 && !hasLunch) gaps.push({ label: '午餐時段 (11:30–14:00) 尚未安排餐廳', presetTime: '12:00' });
+      if (dayItems.length >= 2 && !hasDinner) gaps.push({ label: '晚餐時段 (17:30–20:30) 尚未安排餐廳', presetTime: '18:30' });
+      return gaps;
+    }
+
+    function renderFlightCardHtml(ev, dayItems) {
+      let conflictHtml = '';
+      if (ev.kind === 'departure' && ev.checkInMin !== null && dayItems.length > 0) {
+        const last = dayItems[dayItems.length - 1];
+        const lastEnd = toMin(last.start_time) !== null ? toMin(last.start_time) + (Number(last.duration_min) || 60) : null;
+        if (lastEnd !== null && lastEnd > ev.checkInMin) {
+          conflictHtml = `<div style="margin-top:4px;font-size:12px;color:#b91c1c;font-weight:700;">⚠️ 前一站「${esc(last.title)}」預計 ${fmtMin(lastEnd)} 結束，晚於建議報到時間 ${fmtMin(ev.checkInMin)}！</div>`;
+        }
+      }
+      const isArr = ev.kind === 'arrival';
+      return `
+        <div class="card" style="background:${isArr ? '#eff6ff' : '#fef2f2'};border:1px solid ${isArr ? '#bfdbfe' : '#fecaca'};padding:10px 12px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <span class="badge" style="background:#fff;color:${isArr ? '#1d4ed8' : '#b91c1c'};">${esc(ev.badge)}</span>
+              <div style="font-weight:700;font-size:14px;margin-top:4px;">${esc(ev.title)}</div>
+              <div style="font-size:12px;color:#334155;margin-top:2px;">${esc(ev.subText)}</div>
+              ${conflictHtml}
+            </div>
+            <button class="btn btn-sm" type="button" onclick="PlannerTab.editFlightById('${esc(ev.flight.flight_id)}')">編輯航班</button>
+          </div>
+        </div>`;
+    }
+
+    function renderHotelStartCard(departStay, firstItem) {
+      if (!departStay || currentDay === 1) return '';
+      const canCalc = departStay.lat !== '' && departStay.lng !== '' && firstItem && firstItem.lat !== '' && firstItem.lng !== '';
+      return `
+        <div class="card" style="background:#f5f3ff;border:1px solid #ddd6fe;padding:8px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:13px;color:#5b21b6;">
+            <strong>🌅 預設出發住宿：</strong>${esc(departStay.name)}
+            ${departStay.address ? `<span style="font-size:11px;color:#6d28d9;">（${esc(departStay.address)}）</span>` : ''}
+          </div>
+          ${canCalc ? `<button class="btn btn-sm" type="button" onclick="PlannerTab.calcCommuteFromHotel('${esc(departStay.acc_id)}','${esc(firstItem.item_id)}')">估算至首站</button>` : ''}
+        </div>`;
+    }
+
+    function renderActiveSub() {
+      if (currentSub === 'edit') { renderEdit(); refreshPickerMap(); }
+      else if (currentSub === 'timeline') renderTimeline();
+      else if (currentSub === 'map') MapAdapter.renderDayMap('openfreemap-canvas', getDayItems(), passes);
+    }
+
+    function renderEdit() {
+      const el = document.getElementById('plan-sub-edit');
+      const dayItems = getDayItems();
+      const fEvents = getFlightEventsForDay(currentDay);
+      const departStay = getDepartureStay(currentDay);
+      const arrivalCards = fEvents.filter(e => e.kind === 'arrival').map(e => renderFlightCardHtml(e, dayItems)).join('');
+      const depCards = fEvents.filter(e => e.kind === 'departure').map(e => renderFlightCardHtml(e, dayItems)).join('');
+      const hotelStartCard = renderHotelStartCard(departStay, dayItems[0]);
+      const totalCost = dayItems.reduce((sum, it) => sum + (Number(it.est_cost) || 0), 0);
+      const gaps = detectMealGaps(dayItems);
+
+      const gapHtml = gaps.map(g => `
+        <div class="card" style="background:#fffbeb;border-color:#fde68a;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span style="font-size:13px;color:#92400e;">🍽️ ${g.label}</span>
+          <button class="btn btn-sm" type="button" onclick="PlannerTab.openItemModal(null, '${g.presetTime}', 'food')">＋ 選餐廳</button>
+        </div>
+      `).join('');
+
+      const cardsHtml = dayItems.map((it, idx) => {
+        const prev = idx > 0 ? dayItems[idx - 1] : null;
+        const closedWarn = isPossiblyClosed(it, currentDay);
+        let transitBar = '';
+        if (prev) {
+          const prevEnd = toMin(prev.start_time) !== null ? toMin(prev.start_time) + (Number(prev.duration_min) || 60) : null;
+          const curStart = toMin(it.start_time);
+          const estMin = Number(it.transit_min) || 0;
+          const isTight = prevEnd !== null && curStart !== null && estMin > 0 && (curStart - prevEnd) < estMin;
+          transitBar = `
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 12px;font-size:12px;color:${isTight ? '#dc2626' : '#64748b'};">
+              <span>↓ ${MODE_ICON[it.transit_mode] || '🚆'} ${estMin ? `約 ${estMin} 分` : '未估算通勤'} ${isTight ? '（⚠️ 時間可能來不及）' : ''}</span>
+              <div style="display:flex;gap:6px;">
+                ${prev.lat && it.lat ? `<button class="btn btn-sm" type="button" onclick="PlannerTab.calcCommute('${esc(prev.item_id)}','${esc(it.item_id)}')">估算</button>` : ''}
+                ${isTight ? `<button class="btn btn-sm" type="button" onclick="PlannerTab.shiftStartTime('${esc(it.item_id)}','${fmtMin(prevEnd + estMin)}')">順延至 ${fmtMin(prevEnd + estMin)}</button>` : ''}
+              </div>
+            </div>`;
+        }
+
+        return `${transitBar}
+          <article class="card" data-id="${esc(it.item_id)}" style="margin-bottom:4px;padding:10px 12px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="drag-handle" title="按住拖曳排序">☰</span>
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:700;font-size:14px;">
+                  ${idx + 1}. ${CAT_ICON[it.category] || '📌'} ${esc(it.title)}
+                  ${closedWarn ? `<span class="badge badge-warn">⚠️ 當日可能公休</span>` : ''}
+                </div>
+                <div style="font-size:12px;color:#64748b;">
+                  ${esc(it.start_time || '未排時間')} · 停留 ${esc(it.duration_min || 60)} 分
+                  ${Number(it.est_cost) > 0 ? `· ${esc(it.currency || trip.base_currency)} ${esc(it.est_cost)}` : ''}
+                </div>
+              </div>
+              <button class="btn btn-sm" type="button" onclick="PlannerTab.openItemModal('${esc(it.item_id)}')">編輯</button>
+              <button class="btn btn-sm" type="button" onclick="PlannerTab.delItem('${esc(it.item_id)}')">刪</button>
+            </div>
+          </article>`;
+      }).join('');
+
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+          <div>
+            <div style="font-weight:700;font-size:14px;">${getDayFullHeader(currentDay)}</div>
+            <div style="font-size:12px;color:#64748b;">預估當日花費：<strong>${esc(trip.base_currency)} ${totalCost.toLocaleString()}</strong></div>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" onclick="PlannerTab.openItemModal()">＋ 新增行程</button>
+        </div>
+        ${arrivalCards}
+        ${hotelStartCard}
+        ${gapHtml}
+        <div id="plan-sortable-list">${cardsHtml || `<div class="card" style="text-align:center;color:#64748b;">這一天還沒有排行程，直接點上方地圖圓點或「＋ 新增行程」加入吧！</div>`}</div>
+        ${depCards}
+      `;
+
+      const listEl = document.getElementById('plan-sortable-list');
+      if (sortableInst) { sortableInst.destroy(); sortableInst = null; }
+      if (window.Sortable && dayItems.length > 1) {
+        sortableInst = Sortable.create(listEl, {
+          handle: '.drag-handle',
+          animation: 150,
+          onEnd: async () => {
+            const ids = Array.from(listEl.querySelectorAll('[data-id]')).map(n => n.dataset.id);
+            await Api.call('apiBatchReorderItinerary', ids, App.getActorName());
+            App.toast('已更新順序', 'success');
+            await load();
+          }
+        });
+      }
+    }
+
+    function renderTimeline() {
+      const el = document.getElementById('plan-sub-timeline');
+      const dayItems = getDayItems();
+      const fEvents = getFlightEventsForDay(currentDay);
+      const departStay = getDepartureStay(currentDay);
+      const transitPass = passes.filter(p => String(p.covered_modes || '').includes('transit'));
+
+      const arrEvents = fEvents.filter(e => e.kind === 'arrival');
+      const depEvents = fEvents.filter(e => e.kind === 'departure');
+      const sortedItems = dayItems.slice().sort((a, b) => {
+        const am = toMin(a.start_time);
+        const bm = toMin(b.start_time);
+        if (am !== null && bm !== null && am !== bm) return am - bm;
+        return Number(a.sort_order || 0) - Number(b.sort_order || 0);
+      });
+
+      const combined = [
+        ...arrEvents.map(fe => ({ type: 'flight', data: fe })),
+        ...sortedItems.map(it => ({ type: 'item', data: it })),
+        ...depEvents.map(fe => ({ type: 'flight', data: fe }))
+      ];
+
+      const headerHtml = `<div style="font-weight:700;font-size:14px;margin-bottom:8px;">📅 ${getDayFullHeader(currentDay)}</div>` +
+        renderHotelStartCard(departStay, sortedItems[0]);
+
+      el.innerHTML = headerHtml + (combined.map(entry => {
+        if (entry.type === 'flight') return renderFlightCardHtml(entry.data, sortedItems);
+        const it = entry.data;
+        const closedWarn = isPossiblyClosed(it, currentDay);
+        const showPassBadge = it.transit_mode === 'transit' && transitPass.length > 0;
+        return `
+          <div class="card" style="border-left:4px solid #2563eb;padding:12px 14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="color:#2563eb;">${esc(it.start_time || '--:--')}</strong>
+              <span class="badge">${MODE_ICON[it.transit_mode] || ''}</span>
+            </div>
+            <div style="font-size:15px;font-weight:700;margin:4px 0;">
+              ${CAT_ICON[it.category] || '📌'} ${esc(it.title)}
+              ${closedWarn ? `<span class="badge badge-warn">⚠️ 當日可能公休</span>` : ''}
+            </div>
+            ${showPassBadge ? `<div class="badge badge-ok" style="margin-bottom:4px;">🎫 可使用：${esc(transitPass[0].name)}</div>` : ''}
+            ${it.notes ? `<div style="font-size:13px;color:#475569;">${esc(it.notes)}</div>` : ''}
+            ${it.map_url ? `<a href="${esc(it.map_url)}" target="_blank" rel="noopener" style="font-size:12px;color:#2563eb;font-weight:600;display:inline-block;margin-top:6px;">📍 開啟地圖導航</a>` : ''}
+          </div>
+        `;
+      }).join('') || `<div class="card" style="text-align:center;color:#64748b;">尚無當日行程。</div>`);
+    }
+
+    function openItemModal(itemId, presetTime, presetCat) {
+      const editing = itemId ? items.find(x => x.item_id === itemId) : null;
+      const defaultTime = presetTime || getSuggestedStartTime(getDayItems());
+      const dayCount = getTripDayCount();
+      const nightStay = getStayForNight(currentDay);
+      const departStay = getDepartureStay(currentDay);
+      const showFlightQuickPick = !editing && flights.length > 0 && (currentDay === 1 || currentDay === dayCount);
+      const showHotelQuickPick = !editing && (nightStay || departStay);
+
+      const flightButtonsHtml = showFlightQuickPick ? `
+        <div style="margin-bottom:10px;padding:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;">
+          <div style="font-size:12px;font-weight:700;color:#1d4ed8;margin-bottom:6px;">
+            ✈️ ${currentDay === 1 ? '第一天' : '最後一天'}快速帶入航班行程：
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${flights.map(f => {
+              const label = f.direction === 'out'
+                ? `🛬 ${f.airline_flight_no || '去程'} 落地 ${f.arr_airport || ''}`
+                : f.direction === 'in'
+                  ? `🛫 ${f.airline_flight_no || '回程'} 起飛 ${f.dep_airport || ''}`
+                  : `✈️ ${f.airline_flight_no || '航段'} ${f.dep_airport || ''}→${f.arr_airport || ''}`;
+              const kind = f.direction === 'in' ? 'dep' : 'arr';
+              return `<button type="button" class="btn btn-sm" style="background:#fff;border-color:#93c5fd;"
+                              onclick="PlannerTab.applyFlight('${esc(f.flight_id)}','${kind}')">${esc(label)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const hotelButtonsHtml = showHotelQuickPick ? `
+        <div style="margin-bottom:10px;padding:8px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;">
+          <div style="font-size:12px;font-weight:700;color:#5b21b6;margin-bottom:6px;">
+            🏨 住宿快速帶入（預設出發地：${esc((departStay || nightStay).name)}）：
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${departStay && currentDay > 1 ? `
+              <button type="button" class="btn btn-sm" style="background:#fff;border-color:#c4b5fd;"
+                      onclick="PlannerTab.applyHotel('${esc(departStay.acc_id)}','depart')">🌅 從住宿出發：${esc(departStay.name)}</button>
+            ` : ''}
+            ${nightStay ? `
+              <button type="button" class="btn btn-sm" style="background:#fff;border-color:#c4b5fd;"
+                      onclick="PlannerTab.applyHotel('${esc(nightStay.acc_id)}','return')">🌙 回到住宿：${esc(nightStay.name)}</button>
+            ` : ''}
+          </div>
+        </div>
+      ` : '';
+
+      const defaultLoc = !editing && departStay ? (departStay.address || departStay.name) : '';
+
+      App.openModal(editing ? '編輯行程' : '新增行程（航班 / 住宿 / 靈感池）', `
+        ${flightButtonsHtml}
+        ${hotelButtonsHtml}
+        ${!editing ? `
+          <div style="margin-bottom:10px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+            <input id="pm-idea-q" class="input" placeholder="🔍 模糊搜尋靈感池帶入（如：拉麵、淺草）..." oninput="PlannerTab.filterIdeaPick()" />
+            <div id="pm-idea-results" style="margin-top:6px;max-height:140px;overflow-y:auto;"></div>
+          </div>
+        ` : ''}
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="pm-title" class="input" placeholder="行程標題 *" value="${esc(editing ? editing.title : '')}" />
+          <input id="pm-loc" class="input" placeholder="地點／預設出發地（選填）" value="${esc(editing ? (editing.location_name || '') : defaultLoc)}" />
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <input id="pm-time" class="input" type="time" value="${esc(editing ? editing.start_time : defaultTime)}" />
+            <input id="pm-dur" class="input" type="number" placeholder="停留(分)" value="${esc(editing ? editing.duration_min : 60)}" />
+            <select id="pm-cat" class="select">
+              ${Object.entries(CAT_ICON).map(([k, label]) => `<option value="${k}" ${(editing ? editing.category : (presetCat || 'sightseeing')) === k ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select id="pm-mode" class="select">
+              ${Object.entries(MODE_ICON).map(([k, label]) => `<option value="${k}" ${(editing ? editing.transit_mode : 'transit') === k ? 'selected' : ''}>${label}</option>`).join('')}
+            </select>
+            <input id="pm-cost" class="input" type="number" placeholder="預估費用" value="${esc(editing ? editing.est_cost : 0)}" />
+          </div>
+          <input id="pm-map" class="input" placeholder="Google Maps 連結" value="${esc(editing ? editing.map_url : '')}" />
+          <input id="pm-lat" type="hidden" value="${esc(editing ? editing.lat : '')}" />
+          <input id="pm-lng" type="hidden" value="${esc(editing ? editing.lng : '')}" />
+          <input id="pm-idea-id" type="hidden" value="${esc(editing ? editing.idea_id : '')}" />
+          <textarea id="pm-notes" class="textarea" rows="2" placeholder="備註...">${esc(editing ? editing.notes : '')}</textarea>
+        </div>
+      `, `
+        <button class="btn" type="button" onclick="App.closeModal()">取消</button>
+        <button class="btn btn-primary" type="button" onclick="PlannerTab.saveItem('${esc(itemId || '')}')">儲存</button>
+      `);
+      if (!editing) filterIdeaPick();
+    }
+
+    function filterIdeaPick() {
+      const box = document.getElementById('pm-idea-results');
+      if (!box) return;
+      const q = (document.getElementById('pm-idea-q').value || '').trim();
+      const hits = FuzzySearch.search(ideas, q, it => [it.title, it.keywords, it.aliases, it.region], { minScore: q ? 20 : 0, limit: 6 });
+      box.innerHTML = hits.map(({ item }) => `
+        <button type="button" class="btn btn-sm" style="margin:2px 4px 2px 0;" onclick="PlannerTab.applyIdea('${esc(item.idea_id)}')">
+          ${CAT_ICON[item.category] || '📌'} ${esc(item.title)}
+        </button>
+      `).join('') || `<span style="font-size:12px;color:#64748b;">無符合項目</span>`;
+    }
+
+    function applyIdea(ideaId) {
+      const it = ideas.find(x => x.idea_id === ideaId);
+      if (!it) return;
+      document.getElementById('pm-title').value = it.title;
+      document.getElementById('pm-loc').value = it.region || it.country || '';
+      document.getElementById('pm-cat').value = it.category || 'sightseeing';
+      document.getElementById('pm-map').value = it.map_url || '';
+      document.getElementById('pm-lat').value = it.lat ?? '';
+      document.getElementById('pm-lng').value = it.lng ?? '';
+      document.getElementById('pm-idea-id').value = it.idea_id;
+      document.getElementById('pm-notes').value = it.notes || '';
+      App.toast(`已帶入「${it.title}」`, 'success');
+    }
+
+    function applyHotel(accId, mode) {
+      const a = accommodations.find(x => x.acc_id === accId);
+      if (!a) return;
+      const dayItems = getDayItems();
+      if (mode === 'depart') {
+        document.getElementById('pm-title').value = `🌅 從 ${a.name} 出發`;
+        document.getElementById('pm-time').value = '09:00';
+        document.getElementById('pm-dur').value = 15;
+      } else {
+        document.getElementById('pm-title').value = `🌙 回到 ${a.name}`;
+        let backTime = '21:00';
+        if (dayItems.length > 0) {
+          const last = dayItems[dayItems.length - 1];
+          const ls = toMin(last.start_time);
+          if (ls !== null) backTime = fmtMin(ls + (Number(last.duration_min) || 60) + 30);
+        }
+        document.getElementById('pm-time').value = backTime;
+        document.getElementById('pm-dur').value = 30;
+      }
+      document.getElementById('pm-loc').value = a.address || a.name;
+      document.getElementById('pm-cat').value = 'hotel';
+      document.getElementById('pm-mode').value = 'transit';
+      document.getElementById('pm-map').value = a.map_url || '';
+      document.getElementById('pm-lat').value = a.lat ?? '';
+      document.getElementById('pm-lng').value = a.lng ?? '';
+      document.getElementById('pm-notes').value = a.booking_ref ? `訂房代號：${a.booking_ref}` : (a.notes || '');
+      App.toast(`已帶入住宿「${a.name}」`, 'success');
+    }
+
+    function applyFlight(flightId, kind) {
+      const f = flights.find(x => x.flight_id === flightId);
+      if (!f) return;
+      const { depTz, arrTz } = parseTzPair(f.timezone, f.direction);
+      const dep = parseFlexibleFlightTime(f.dep_time);
+      const arr = parseFlexibleFlightTime(f.arr_time);
+
+      if (kind === 'dep') {
+        document.getElementById('pm-title').value = `🛫 ${f.airline_flight_no || '回程航班'} 自 ${f.dep_airport || '當地機場'} 起飛`;
+        document.getElementById('pm-time').value = dep.time || '18:00';
+        document.getElementById('pm-dur').value = 150;
+        document.getElementById('pm-loc').value = f.dep_airport || '';
+        document.getElementById('pm-cat').value = 'transport';
+        document.getElementById('pm-mode').value = 'transit';
+        document.getElementById('pm-notes').value = `起飛 ${dep.time || '未填'} (${depTz})${arr.time ? ` → 抵達 ${arr.time} (${arrTz} ${f.arr_airport})` : ''}${f.booking_ref ? ' · 代號 ' + f.booking_ref : ''}${f.terminal ? ' · 航廈 ' + f.terminal : ''}`;
+      } else {
+        document.getElementById('pm-title').value = `🛬 ${f.airline_flight_no || '去程航班'} 抵達 ${f.arr_airport || '目的地機場'}`;
+        document.getElementById('pm-time').value = arr.time || '12:00';
+        document.getElementById('pm-dur').value = 60;
+        document.getElementById('pm-loc').value = f.arr_airport || '';
+        document.getElementById('pm-cat').value = 'transport';
+        document.getElementById('pm-mode').value = 'transit';
+        document.getElementById('pm-notes').value = `${dep.time ? `出發 ${dep.time} (${depTz} ${f.dep_airport}) → ` : ''}落地 ${arr.time || '未填'} (${arrTz})，建議預留 60 分鐘通關領行李${f.booking_ref ? ' · 代號 ' + f.booking_ref : ''}`;
+      }
+      if (airportCenter && kind === 'arr') {
+        document.getElementById('pm-lat').value = airportCenter.lat;
+        document.getElementById('pm-lng').value = airportCenter.lng;
+      }
+      App.toast('已帶入航班資訊，確認時間後按儲存即可！', 'success');
+    }
+
+    async function saveItem(itemId) {
+      const title = document.getElementById('pm-title').value.trim();
+      if (!title) return App.toast('請填寫標題', 'error');
+      const patch = {
+        title,
+        location_name: document.getElementById('pm-loc').value.trim(),
+        start_time: document.getElementById('pm-time').value,
+        duration_min: Number(document.getElementById('pm-dur').value) || 60,
+        category: document.getElementById('pm-cat').value,
+        transit_mode: document.getElementById('pm-mode').value,
+        est_cost: Number(document.getElementById('pm-cost').value) || 0,
+        map_url: document.getElementById('pm-map').value.trim(),
+        lat: document.getElementById('pm-lat').value,
+        lng: document.getElementById('pm-lng').value,
+        idea_id: document.getElementById('pm-idea-id').value,
+        notes: document.getElementById('pm-notes').value.trim()
+      };
+      if (!itemId) {
+        await Api.call('apiCreateItineraryItem', Object.assign({}, patch, {
+          trip_code: App.state.session.tripCode, day_number: currentDay, actor: App.getActorName()
+        }));
+      } else {
+        const orig = items.find(x => x.item_id === itemId);
+        await Api.callWithConflict('apiUpdateItineraryItem', choice => ({
+          item_id: itemId,
+          baseVersion: choice ? choice.baseVersion : Number((orig && orig.version) || 1),
+          patch: choice ? choice.mergedPatch : patch,
+          actor: App.getActorName()
+        }));
+      }
+      App.closeModal();
+      await load();
+    }
+
+    async function calcCommute(prevId, curId) {
+      const prev = items.find(x => x.item_id === prevId);
+      const cur = items.find(x => x.item_id === curId);
+      if (!prev || !cur) return;
+      const res = await Api.call('apiEstimateCommute', { lat: prev.lat, lng: prev.lng }, { lat: cur.lat, lng: cur.lng }, cur.transit_mode || 'transit');
+      if (res.data.duration_min) {
+        await Api.call('apiUpdateItineraryItem', {
+          item_id: cur.item_id, baseVersion: Number(cur.version || 1),
+          patch: { transit_min: res.data.duration_min, transit_is_est: res.data.is_est },
+          actor: App.getActorName()
+        });
+        App.toast(`通勤預估約 ${res.data.duration_min} 分鐘`, 'success');
+        await load();
+      }
+    }
+
+    async function calcCommuteFromHotel(accId, curId) {
+      const acc = accommodations.find(x => x.acc_id === accId);
+      const cur = items.find(x => x.item_id === curId);
+      if (!acc || !cur) return;
+      const res = await Api.call('apiEstimateCommute', { lat: acc.lat, lng: acc.lng }, { lat: cur.lat, lng: cur.lng }, cur.transit_mode || 'transit');
+      if (res.data.duration_min) {
+        App.toast(`從「${acc.name}」出發約 ${res.data.duration_min} 分鐘（${res.data.distance_km} km）`, 'success');
+      }
+    }
+
+    async function shiftStartTime(itemId, newTime) {
+      const cur = items.find(x => x.item_id === itemId);
+      if (!cur) return;
+      await Api.call('apiUpdateItineraryItem', {
+        item_id: itemId, baseVersion: Number(cur.version || 1),
+        patch: { start_time: newTime }, actor: App.getActorName()
+      });
+      await load();
+    }
+
+    async function delItem(itemId) {
+      await Api.call('apiDeleteItineraryItem', itemId, App.getActorName());
+      await load();
+    }
+
+    App.registerModule('planner', { onMount() { load(); } });
+
+    return {
+      selectDay, switchSub, togglePickerMap, setMapFilter, focusAirport, focusDayRoute,
+      openItemModal, filterIdeaPick, applyIdea, applyHotel, applyFlight,
+      saveItem, calcCommute, calcCommuteFromHotel, shiftStartTime, delItem, editFlightById
+    };
+  })();
+</script></section>
+      <section id="tab-passes" class="tab-panel hidden" data-module="passes"><div class="sub-tabs" id="pass-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="vault" onclick="PassesTab.switchSub('vault')">🎫 票券與 QR</button>
+  <button class="sub-tab-btn" type="button" data-sub="rules" onclick="PassesTab.switchSub('rules')">🚆 交通提醒規則</button>
+</div>
+
+<div id="pass-sub-vault"></div>
+<div id="pass-sub-rules" class="hidden"></div>
+
+<script>
+  window.PassesTab = (() => {
+    let passes = [];
+    const LS_PASS_CACHE = 'tp_passes_offline_v1';
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function switchSub(sub) {
+      document.querySelectorAll('#pass-subtabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      document.getElementById('pass-sub-vault').classList.toggle('hidden', sub !== 'vault');
+      document.getElementById('pass-sub-rules').classList.toggle('hidden', sub !== 'rules');
+    }
+
+    async function load() {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      try {
+        const res = await Api.call('apiGetPassesBundle', code);
+        passes = res.data.passes || [];
+        try { localStorage.setItem(LS_PASS_CACHE + '_' + code, JSON.stringify(passes)); } catch (_) {}
+      } catch (_) {
+        
+        try {
+          const cached = localStorage.getItem(LS_PASS_CACHE + '_' + code);
+          if (cached) { passes = JSON.parse(cached); App.toast('目前為離線快取票券'); }
+        } catch (_) {}
+      }
+      renderVault();
+      renderRules();
+    }
+
+    function renderVault() {
+      const el = document.getElementById('pass-sub-vault');
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:13px;color:#64748b;">共 ${passes.length} 張票券（QR 純文字會自動離線快取）</span>
+          <button class="btn btn-primary btn-sm" type="button" onclick="PassesTab.openAddModal()">＋ 新增票券/上傳</button>
+        </div>
+        ${passes.map(p => `
+          <article class="card" style="padding:12px 14px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div>
+                <div style="font-weight:700;font-size:15px;">🎫 ${esc(p.name)}</div>
+                <div style="font-size:12px;color:#64748b;margin-top:2px;">
+                  ${esc(p.valid_from || '')}${p.valid_to ? ' ～ ' + esc(p.valid_to) : ''}
+                  ${p.covered_modes ? ` · 適用：${esc(p.covered_modes)}` : ''}
+                </div>
+                ${p.reminder_text ? `<div class="badge badge-ok" style="margin-top:4px;">💡 ${esc(p.reminder_text)}</div>` : ''}
+                ${(!p.qr_text && !p.file_url) ? `<div class="badge badge-warn" style="margin-top:4px;">⚠️ 尚未上傳檔案或填入 QR 碼</div>` : ''}
+              </div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+                ${p.qr_text ? `<button class="btn btn-sm btn-primary" type="button" onclick="PassesTab.showCodeModal('${esc(p.pass_id)}')">出示 QR/條碼</button>` : ''}
+                ${p.file_url ? `<a class="btn btn-sm" href="${esc(p.file_url)}" target="_blank" rel="noopener">📂 PDF/原檔</a>` : ''}
+                <button class="btn btn-sm" type="button" onclick="PassesTab.delPass('${esc(p.pass_id)}')">刪</button>
+              </div>
+            </div>
+          </article>
+        `).join('') || `<div class="card" style="text-align:center;color:#64748b;">尚未新增周遊券或門票，點右上角拖曳上傳 PDF / QR 截圖吧！</div>`}
+      `;
+    }
+
+    function renderRules() {
+      const el = document.getElementById('pass-sub-rules');
+      const railPasses = passes.filter(p => String(p.covered_modes || '').includes('transit'));
+      el.innerHTML = `
+        <div class="card" style="font-size:13px;color:#475569;">
+          凡是「適用交通方式」包含 <code>transit</code> 的周遊券，在「行程時間軸」與「地圖預覽」中都會自動亮起可用提醒徽章！
+        </div>
+        ${railPasses.map(p => `
+          <div class="card">
+            <strong>🚆 ${esc(p.name)}</strong>
+            <div style="font-size:13px;color:#334155;margin-top:4px;">${esc(p.reminder_text || '無限制搭乘指定大眾運輸')}</div>
+            <div style="font-size:12px;color:#64748b;margin-top:2px;">效期：${esc(p.valid_from || '未指定')} ～ ${esc(p.valid_to || '未指定')}</div>
+          </div>
+        `).join('') || `<div class="card" style="color:#64748b;font-size:13px;">目前尚無綁定大眾運輸的周遊券。</div>`}
+      `;
+    }
+
+    function openAddModal() {
+      App.openModal('新增票券／周遊券', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="ps-name" class="input" placeholder="票券名稱 *（如：JR 東日本周遊券）" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="ps-from" class="input" type="date" />
+            <input id="ps-to" class="input" type="date" />
+          </div>
+          <select id="ps-modes" class="select">
+            <option value="transit">🚆 適用大眾運輸（會在行程提醒）</option>
+            <option value="">🎟️ 單點門票／體驗券</option>
+          </select>
+          <input id="ps-remind" class="input" placeholder="提醒文字（如：可無限制搭乘 JR 在來線）" />
+
+          <!-- Drag & Drop 上傳區 -->
+          <div id="ps-dropzone" style="border:2px dashed #94a3b8;border-radius:12px;padding:16px;text-align:center;background:#f8fafc;cursor:pointer;"
+               onclick="document.getElementById('ps-file-input').click()">
+            <div style="font-size:13px;font-weight:600;">📂 拖曳 PDF 或 QR 圖片到這裡，或點此選檔</div>
+            <div id="ps-file-status" style="font-size:12px;color:#64748b;margin-top:4px;">上限 ${App.state.limits.maxUploadMb || 5}MB，自動存入 Google Drive</div>
+            <input id="ps-file-input" type="file" accept=".pdf,image/*" class="hidden" onchange="PassesTab.handleFile(this.files[0])" />
+          </div>
+          <input id="ps-drive-id" type="hidden" />
+          <input id="ps-file-url" type="hidden" />
+
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+            <input id="ps-qr" class="input" placeholder="QR/條碼純文字（可掃圖自動填入或手動貼）" />
+            <select id="ps-fmt" class="select">
+              <option value="QR">QR Code</option>
+              <option value="CODE128">Barcode 128</option>
+            </select>
+          </div>
+        </div>
+      `, `
+        <button class="btn" type="button" onclick="App.closeModal()">取消</button>
+        <button class="btn btn-primary" type="button" onclick="PassesTab.savePass()">儲存票券</button>
+      `);
+
+      const dz = document.getElementById('ps-dropzone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = '#2563eb'; });
+      dz.addEventListener('dragleave', () => { dz.style.borderColor = '#94a3b8'; });
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.style.borderColor = '#94a3b8';
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      const statusEl = document.getElementById('ps-file-status');
+      statusEl.textContent = `讀取「${file.name}」中...`;
+
+      
+      if (file.type.startsWith('image/') && window.jsQR) {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width; canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(data.data, data.width, data.height);
+          if (code && code.data) {
+            document.getElementById('ps-qr').value = code.data;
+            App.toast('已自動辨識圖片中的 QR 碼文字！', 'success');
+          }
+        };
+        img.src = URL.createObjectURL(file);
+      }
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = String(reader.result).split(',')[1] || '';
+        statusEl.textContent = '上傳至 Google Drive 中...';
+        try {
+          const res = await Api.call('apiUploadPassFile', {
+            trip_code: App.state.session.tripCode,
+            file_name: file.name,
+            mime_type: file.type,
+            base64_data: base64,
+            sub_category: 'passes'
+          });
+          document.getElementById('ps-drive-id').value = res.data.drive_file_id;
+          document.getElementById('ps-file-url').value = res.data.file_url;
+          statusEl.textContent = `✅ 已上傳：${res.data.file_name}`;
+        } catch (_) {
+          statusEl.textContent = '上傳失敗，請確認檔案大小或 Drive 資料夾權限。';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function savePass() {
+      const name = document.getElementById('ps-name').value.trim();
+      if (!name) return App.toast('請填寫票券名稱', 'error');
+      await Api.call('apiCreatePass', {
+        trip_code: App.state.session.tripCode,
+        name,
+        valid_from: document.getElementById('ps-from').value,
+        valid_to: document.getElementById('ps-to').value,
+        covered_modes: document.getElementById('ps-modes').value,
+        reminder_text: document.getElementById('ps-remind').value.trim(),
+        qr_text: document.getElementById('ps-qr').value.trim(),
+        barcode_format: document.getElementById('ps-fmt').value,
+        drive_file_id: document.getElementById('ps-drive-id').value,
+        file_url: document.getElementById('ps-file-url').value,
+        actor: App.getActorName()
+      });
+      App.closeModal();
+      await load();
+      App.refreshAlerts();
+    }
+
+    function showCodeModal(passId) {
+      const p = passes.find(x => x.pass_id === passId);
+      if (!p) return;
+      App.openModal(`🎫 ${esc(p.name)}`, `
+        <div style="display:flex;flex-direction:column;align-items:center;padding:16px 8px;gap:12px;">
+          <div id="qr-render-target" style="padding:14px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;"></div>
+          <code style="word-break:break-all;font-size:12px;color:#475569;">${esc(p.qr_text)}</code>
+        </div>
+      `, `<button class="btn btn-primary" type="button" onclick="App.closeModal()">關閉</button>`);
+
+      const target = document.getElementById('qr-render-target');
+      if (p.barcode_format === 'CODE128' && window.JsBarcode) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        target.appendChild(svg);
+        JsBarcode(svg, p.qr_text, { format: 'CODE128', width: 2, height: 70, displayValue: true });
+      } else if (window.QRCode) {
+        new QRCode(target, { text: p.qr_text, width: 210, height: 210 });
+      } else {
+        target.textContent = '條碼產生元件載入失敗，請確認網路連線。';
+      }
+    }
+
+    async function delPass(id) {
+      await Api.call('apiDeletePass', id, App.getActorName());
+      await load(); App.refreshAlerts();
+    }
+
+    App.registerModule('passes', {
+      onMount() { load(); },
+      getAlerts(state) {
+        if (!state.session.tripCode || passes.length === 0) return [];
+        const missing = passes.filter(p => !p.qr_text && !p.file_url);
+        return missing.length > 0 ? [{ icon: '🎫', text: `有 ${missing.length} 張票券尚未上傳憑證或 QR 碼`, targetTab: 'passes' }] : [];
+      }
+    });
+
+    return { switchSub, openAddModal, handleFile, savePass, showCodeModal, delPass };
+  })();
+</script></section>
+      <section id="tab-money" class="tab-panel hidden" data-module="money"><div class="sub-tabs" id="money-subtabs">
+  <button class="sub-tab-btn active" type="button" data-sub="ledger" onclick="MoneyTab.switchSub('ledger')">📊 預算記帳</button>
+  <button class="sub-tab-btn" type="button" data-sub="split" onclick="MoneyTab.switchSub('split')">🤝 分帳結算</button>
+  <button class="sub-tab-btn" type="button" data-sub="fx" onclick="MoneyTab.switchSub('fx')">💱 貨幣換算</button>
+</div>
+
+<div id="money-sub-ledger"></div>
+<div id="money-sub-split" class="hidden"></div>
+<div id="money-sub-fx" class="hidden"></div>
+
+<script>
+  window.MoneyTab = (() => {
+    let data = null;
+    let fxTarget = 'TWD';
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function switchSub(sub) {
+      document.querySelectorAll('#money-subtabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      ['ledger', 'split', 'fx'].forEach(k => document.getElementById(`money-sub-${k}`).classList.toggle('hidden', k !== sub));
+    }
+
+    async function load() {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      try {
+        const res = await Api.call('apiGetMoneyBundle', code);
+        data = res.data;
+        renderLedger();
+        renderSplit();
+        renderFx();
+      } catch (_) {}
+    }
+
+    function renderLedger() {
+      const el = document.getElementById('money-sub-ledger');
+      const estTwd = Math.round((data.itineraryEstTotal || 0) * (data.rateMap[data.trip.base_currency] || 1));
+      const actTwd = data.settlement.totalTwd || 0;
+
+      el.innerHTML = `
+        <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;">
+          <div><div style="font-size:12px;color:#64748b;">行程預估（換算台幣）</div><div style="font-size:18px;font-weight:700;">NT$ ${estTwd.toLocaleString()}</div></div>
+          <div><div style="font-size:12px;color:#64748b;">實際支出（換算台幣）</div><div style="font-size:18px;font-weight:700;color:${actTwd > estTwd && estTwd > 0 ? '#dc2626' : '#059669'};">NT$ ${actTwd.toLocaleString()}</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;">支出明細</h3>
+          <button class="btn btn-primary btn-sm" type="button" onclick="MoneyTab.openAddExpenseModal()">＋ 新增記帳</button>
+        </div>
+        ${data.expenses.map(e => `
+          <div class="card" style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>${esc(e.title)}</strong>
+              <div style="font-size:12px;color:#64748b;">${esc(e.exp_date)} · 付款人：${esc(e.payer)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong>${esc(e.currency)} ${Number(e.amount).toLocaleString()}</strong>
+              <button class="btn btn-sm" type="button" onclick="MoneyTab.delExpense('${esc(e.exp_id)}')">刪</button>
+            </div>
+          </div>
+        `).join('') || `<div class="card" style="text-align:center;color:#64748b;">尚無記帳紀錄。</div>`}
+      `;
+    }
+
+    function renderSplit() {
+      const el = document.getElementById('money-sub-split');
+      const { balances, transfers } = data.settlement;
+      el.innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 8px;">各成員餘額（台幣計）</h3>
+          ${Object.entries(balances).map(([name, b]) => `
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:14px;">
+              <span><strong>${esc(name)}</strong>（實付 ${b.paid.toLocaleString()} / 應攤 ${b.owed.toLocaleString()}）</span>
+              <span style="font-weight:700;color:${b.net >= 0 ? '#059669' : '#dc2626'};">${b.net >= 0 ? '+' : ''}${b.net.toLocaleString()}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px;">最簡轉帳建議</h3>
+          ${transfers.map(t => `
+            <div style="padding:8px 10px;border-radius:10px;background:#eff6ff;margin-bottom:6px;font-size:14px;">
+              <strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong>：<strong style="color:#2563eb;">NT$ ${t.amount_twd.toLocaleString()}</strong>
+            </div>
+          `).join('') || `<div style="color:#059669;font-size:13px;">✅ 目前帳務完全平衡，無需轉帳！</div>`}
+        </div>
+      `;
+    }
+
+    function renderFx() {
+      const el = document.getElementById('money-sub-fx');
+      const baseCur = data.trip.base_currency || 'JPY';
+      const baseRate = data.rateMap[baseCur] || 0.215;
+      const targetList = ['TWD', 'USD', 'JPY', 'KRW', 'EUR', 'THB'];
+
+      el.innerHTML = `
+        <div class="card">
+          <div style="font-size:12px;color:#64748b;margin-bottom:4px;">輸入當地商品價格（${esc(baseCur)}，目前匯率 1 ${esc(baseCur)} ≈ ${baseRate} TWD）</div>
+          <input id="fx-amount" class="input" type="number" inputmode="decimal" placeholder="例如：3500" style="font-size:22px;font-weight:700;" oninput="MoneyTab.calcFx()" />
+          <div class="sub-tabs" style="margin:12px 0 6px;">
+            ${targetList.map(c => `<button type="button" class="sub-tab-btn ${c === fxTarget ? 'active' : ''}" onclick="MoneyTab.setFxTarget('${c}')">${c}</button>`).join('')}
+          </div>
+          <div id="fx-result" style="font-size:26px;font-weight:800;color:#2563eb;padding:10px 0;">—</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" type="button" onclick="MoneyTab.fxToExpense()">一鍵轉為實際記帳</button>
+            <button class="btn btn-sm" type="button" onclick="MoneyTab.editBaseRate()">調整 ${esc(baseCur)} 匯率</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function setFxTarget(cur) { fxTarget = cur; renderFx(); calcFx(); }
+    function calcFx() {
+      const amt = Number(document.getElementById('fx-amount').value);
+      const out = document.getElementById('fx-result');
+      if (!amt || amt <= 0) { out.textContent = '—'; return; }
+      const baseRate = data.rateMap[data.trip.base_currency] || 1;
+      const targetRate = data.rateMap[fxTarget] || 1;
+      const converted = (amt * baseRate) / targetRate;
+      out.textContent = `${fxTarget} ${converted.toLocaleString(undefined, { maximumFractionDigits: fxTarget === 'TWD' || fxTarget === 'JPY' ? 0 : 2 })}`;
+    }
+
+    function fxToExpense() {
+      const amt = Number(document.getElementById('fx-amount').value) || 0;
+      openAddExpenseModal(amt);
+    }
+
+    async function editBaseRate() {
+      const val = prompt(`請輸入 1 ${data.trip.base_currency} 換算新台幣的匯率：`, data.rateMap[data.trip.base_currency] || 0.215);
+      if (!val) return;
+      await Api.call('apiUpdateTripExchangeRate', App.state.session.tripCode, Number(val), App.getActorName());
+      await load();
+    }
+
+    function openAddExpenseModal(presetAmt) {
+      const members = data.members || [];
+      const me = App.getActorName();
+      App.openModal('新增實際記帳', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="ex-title" class="input" placeholder="項目名稱 *（如：一蘭拉麵）" />
+          <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">
+            <input id="ex-amt" class="input" type="number" step="0.01" placeholder="金額 *" value="${presetAmt || ''}" />
+            <select id="ex-cur" class="select">
+              ${(data.currencies || []).map(c => `<option value="${esc(c.code)}" ${c.code === data.trip.base_currency ? 'selected' : ''}>${esc(c.code)}</option>`).join('')}
+            </select>
+          </div>
+          <select id="ex-payer" class="select">
+            ${members.map(m => `<option value="${esc(m.nickname)}" ${m.nickname === me ? 'selected' : ''}>付款人：${esc(m.nickname)}</option>`).join('')}
+          </select>
+          <div style="font-size:12px;color:#64748b;">分攤旅伴：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            ${members.map(m => `<label style="font-size:13px;"><input type="checkbox" class="ex-split" value="${esc(m.nickname)}" checked /> ${esc(m.nickname)}</label>`).join('')}
+          </div>
+        </div>
+      `, `
+        <button class="btn" type="button" onclick="App.closeModal()">取消</button>
+        <button class="btn btn-primary" type="button" onclick="MoneyTab.saveExpense()">儲存</button>
+      `);
+    }
+
+    async function saveExpense() {
+      const title = document.getElementById('ex-title').value.trim();
+      const amount = Number(document.getElementById('ex-amt').value);
+      const split_between = Array.from(document.querySelectorAll('.ex-split:checked')).map(el => el.value);
+      if (!title || !amount) return App.toast('請填寫名稱與金額', 'error');
+      await Api.call('apiCreateExpense', {
+        trip_code: App.state.session.tripCode, title, amount,
+        currency: document.getElementById('ex-cur').value,
+        payer: document.getElementById('ex-payer').value,
+        split_between, actor: App.getActorName()
+      });
+      App.closeModal(); await load();
+    }
+
+    async function delExpense(id) { await Api.call('apiDeleteExpense', id, App.getActorName()); await load(); }
+
+    App.registerModule('money', { onMount() { load(); } });
+
+    return { switchSub, openAddExpenseModal, saveExpense, delExpense, setFxTarget, calcFx, fxToExpense, editBaseRate };
+  })();
+</script></section>
+      <section id="tab-weather" class="tab-panel hidden" data-module="weather"><div id="wx-content"></div>
+
+<script>
+  window.WeatherTab = (() => {
+    let lastData = null;
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function load(lat, lng) {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      const box = document.getElementById('wx-content');
+      box.innerHTML = `<div class="card" style="text-align:center;color:#64748b;">讀取天氣預報中...</div>`;
+      try {
+        const res = await Api.call('apiGetTripWeather', code, lat, lng);
+        lastData = res.data;
+        render();
+      } catch (_) {}
+    }
+
+    function render() {
+      const box = document.getElementById('wx-content');
+      if (!lastData || !lastData.hasCoords) {
+        box.innerHTML = `
+          <div class="card">
+            <h3 style="margin:0 0 6px;">🌤️ 天氣預報</h3>
+            <p style="font-size:13px;color:#64748b;margin:0 0 10px;">行程與住宿目前尚無座標，可手動輸入想查詢的城市座標（預設東京）：</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;">
+              <input id="wx-lat" class="input" value="35.6762" placeholder="緯度 lat" />
+              <input id="wx-lng" class="input" value="139.6503" placeholder="經度 lng" />
+              <button class="btn btn-primary" type="button" onclick="WeatherTab.queryCustom()">查詢</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const trip = App.state.session.trip || {};
+      box.innerHTML = `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <strong>🌤️ ${esc(lastData.sourceLabel || '旅遊地')} 天氣預報</strong>
+            <div style="font-size:12px;color:#64748b;">資料來源：Open-Meteo（免 Key，每 30 分鐘更新）</div>
+          </div>
+          <button class="btn btn-sm" type="button" onclick="WeatherTab.openChangeLoc()">更換座標</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;">
+          ${lastData.daily.map(d => {
+            const inTrip = trip.start_date && trip.end_date && d.date >= trip.start_date && d.date <= trip.end_date;
+            return `
+              <div class="card" style="margin:0;padding:10px;text-align:center;${inTrip ? 'border:2px solid #2563eb;' : ''}">
+                <div style="font-size:12px;font-weight:700;color:${inTrip ? '#2563eb' : '#64748b'};">${esc(d.date.slice(5))} ${inTrip ? '· 旅途' : ''}</div>
+                <div style="font-size:28px;margin:4px 0;">${d.icon}</div>
+                <div style="font-size:13px;font-weight:600;">${esc(d.desc)}</div>
+                <div style="font-size:13px;margin-top:2px;">${d.temp_min}° ～ <strong>${d.temp_max}°C</strong></div>
+                <div class="badge ${d.rain_prob >= 50 ? 'badge-warn' : ''}" style="margin-top:4px;">💧 ${d.rain_prob}%${d.rain_prob >= 50 ? ' 帶傘' : ''}</div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function queryCustom() {
+      load(document.getElementById('wx-lat').value.trim(), document.getElementById('wx-lng').value.trim());
+    }
+
+    function openChangeLoc() {
+      App.openModal('更換查詢座標', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="wx-m-lat" class="input" placeholder="緯度 lat" value="${esc(lastData.lat || 35.6762)}" />
+          <input id="wx-m-lng" class="input" placeholder="經度 lng" value="${esc(lastData.lng || 139.6503)}" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;">
+            <button class="btn btn-sm" type="button" onclick="WeatherTab.setPreset(35.6762,139.6503)">東京</button>
+            <button class="btn btn-sm" type="button" onclick="WeatherTab.setPreset(34.6937,135.5023)">大阪</button>
+            <button class="btn btn-sm" type="button" onclick="WeatherTab.setPreset(35.0116,135.7681)">京都</button>
+            <button class="btn btn-sm" type="button" onclick="WeatherTab.setPreset(37.5665,126.9780)">首爾</button>
+            <button class="btn btn-sm" type="button" onclick="WeatherTab.setPreset(13.7563,100.5018)">曼谷</button>
+          </div>
+        </div>
+      `, `<button class="btn" onclick="App.closeModal()">取消</button><button class="btn btn-primary" onclick="WeatherTab.applyModalLoc()">查詢</button>`);
+    }
+
+    function setPreset(lat, lng) {
+      document.getElementById('wx-m-lat').value = lat;
+      document.getElementById('wx-m-lng').value = lng;
+    }
+    function applyModalLoc() {
+      const lat = document.getElementById('wx-m-lat').value.trim();
+      const lng = document.getElementById('wx-m-lng').value.trim();
+      App.closeModal();
+      load(lat, lng);
+    }
+
+    App.registerModule('weather', { onMount() { load(); } });
+
+    return { queryCustom, openChangeLoc, setPreset, applyModalLoc };
+  })();
+</script></section>
+      <section id="tab-souvenirs" class="tab-panel hidden" data-module="souvenirs"><div id="sv-content"></div>
+
+<script>
+  window.SouvenirsTab = (() => {
+    let items = [];
+    let trip = null;
+
+    function esc(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function load() {
+      const code = App.state.session.tripCode;
+      if (!code) return;
+      try {
+        const res = await Api.call('apiGetSouvenirsBundle', code);
+        trip = res.data.trip;
+        items = res.data.items || [];
+        render();
+      } catch (_) {}
+    }
+
+    function render() {
+      const box = document.getElementById('sv-content');
+      const boughtCount = items.filter(i => String(i.bought) === 'true').length;
+      const cur = (trip && trip.base_currency) || 'JPY';
+      const estSum = items.reduce((s, i) => s + (Number(i.est_price) || 0) * (Number(i.qty) || 1), 0);
+
+      box.innerHTML = `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <strong>🎁 伴手禮 / 代購清單（${boughtCount}/${items.length}）</strong>
+            <div style="font-size:12px;color:#64748b;">預估總額：${esc(cur)} ${estSum.toLocaleString()}</div>
+          </div>
+          <button class="btn btn-primary btn-sm" type="button" onclick="SouvenirsTab.openAddModal()">＋ 新增清單</button>
+        </div>
+        ${items.map(it => {
+          const done = String(it.bought) === 'true';
+          return `
+            <article class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <label style="display:flex;align-items:flex-start;gap:8px;flex:1;cursor:pointer;${done ? 'opacity:0.6;text-decoration:line-through;' : ''}">
+                <input type="checkbox" ${done ? 'checked' : ''} onchange="SouvenirsTab.toggleBought('${esc(it.souvenir_id)}', this.checked)" />
+                <div>
+                  <div style="font-weight:700;font-size:14px;">${esc(it.item_name)} ×${esc(it.qty || 1)}</div>
+                  <div style="font-size:12px;color:#64748b;">
+                    對象：${esc(it.recipient || '自用')}
+                    ${it.shop_name ? ' · ' + esc(it.shop_name) : ''}
+                    ${Number(it.est_price) > 0 ? ` · ${esc(it.currency || cur)} ${esc(it.est_price)}` : ''}
+                  </div>
+                </div>
+              </label>
+              <div style="display:flex;gap:4px;">
+                <button class="btn btn-sm" type="button" onclick="SouvenirsTab.toExpense('${esc(it.souvenir_id)}')">轉記帳</button>
+                <button class="btn btn-sm" type="button" onclick="SouvenirsTab.delItem('${esc(it.souvenir_id)}')">刪</button>
+              </div>
+            </article>`;
+        }).join('') || `<div class="card" style="text-align:center;color:#64748b;">尚無伴手禮項目，把親友託買或必買零食記下來吧！</div>`}
+      `;
+    }
+
+    function openAddModal() {
+      const cur = (trip && trip.base_currency) || 'JPY';
+      App.openModal('新增伴手禮／代購', `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="sv-name" class="input" placeholder="商品名稱 *（如：白色戀人、合利他命）" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="sv-rec" class="input" placeholder="對象（預設：自用）" value="自用" />
+            <input id="sv-shop" class="input" placeholder="預計購買地點（選填）" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <input id="sv-qty" class="input" type="number" value="1" min="1" placeholder="數量" />
+            <input id="sv-price" class="input" type="number" placeholder="單價" />
+            <input id="sv-cur" class="input" value="${esc(cur)}" placeholder="幣別" />
+          </div>
+          <textarea id="sv-notes" class="textarea" rows="2" placeholder="備註（口味、尺寸、免稅提醒...）"></textarea>
+        </div>
+      `, `<button class="btn" onclick="App.closeModal()">取消</button><button class="btn btn-primary" onclick="SouvenirsTab.saveItem()">儲存</button>`);
+    }
+
+    async function saveItem() {
+      const name = document.getElementById('sv-name').value.trim();
+      if (!name) return App.toast('請填寫商品名稱', 'error');
+      const dup = FuzzySearch.search(items, name, x => [x.item_name], { minScore: 65, limit: 1 });
+      if (dup.length > 0 && !confirm(`清單已有相似商品「${dup[0].item.item_name}」，仍要新增？`)) return;
+
+      await Api.call('apiCreateSouvenir', {
+        trip_code: App.state.session.tripCode,
+        item_name: name,
+        recipient: document.getElementById('sv-rec').value.trim(),
+        shop_name: document.getElementById('sv-shop').value.trim(),
+        qty: Number(document.getElementById('sv-qty').value) || 1,
+        est_price: Number(document.getElementById('sv-price').value) || 0,
+        currency: document.getElementById('sv-cur').value.trim(),
+        notes: document.getElementById('sv-notes').value.trim(),
+        actor: App.getActorName()
+      });
+      App.closeModal();
+      await load();
+    }
+
+    async function toggleBought(id, bought) {
+      await Api.call('apiToggleSouvenirBought', id, bought, App.getActorName());
+      await load();
+    }
+
+    async function toExpense(id) {
+      const it = items.find(x => x.souvenir_id === id);
+      if (!it) return;
+      const total = (Number(it.est_price) || 0) * (Number(it.qty) || 1);
+      if (total <= 0) return App.toast('此項目未填單價，請先到記帳頁手動輸入金額', 'error');
+      await Api.call('apiCreateExpense', {
+        trip_code: App.state.session.tripCode,
+        title: `伴手禮：${it.item_name} (${it.recipient || '自用'})`,
+        amount: total,
+        currency: it.currency || (trip && trip.base_currency) || 'JPY',
+        payer: App.getActorName(),
+        split_between: [App.getActorName()],
+        category: 'shopping',
+        actor: App.getActorName()
+      });
+      App.toast('已轉入實際記帳！', 'success');
+    }
+
+    async function delItem(id) {
+      await Api.call('apiDeleteSouvenir', id, App.getActorName());
+      await load();
+    }
+
+    App.registerModule('souvenirs', { onMount() { load(); } });
+
+    return { openAddModal, saveItem, toggleBought, toExpense, delItem };
+  })();
+</script></section>
+    </main>
+
+    
+    <nav id="bottom-nav" class="bottom-nav" aria-label="主導覽"></nav>
+  </div>
+
+  
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="App.closeModalIfBackdrop(event)">
+    <div id="modal-sheet" class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modal-title">視窗</h3>
+        <button class="icon-btn" type="button" aria-label="關閉" onclick="App.closeModal()">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
